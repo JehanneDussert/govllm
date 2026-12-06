@@ -28,7 +28,6 @@ preferred-citation:
   month: 5
   doi: "10.48550/arXiv.2605.24737"
   url: "https://arxiv.org/abs/2605.24737"
-  repository: "arXiv"
   identifiers:
     - type: other
       value: "arXiv:2605.24737"
