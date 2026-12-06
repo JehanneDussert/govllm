@@ -1,0 +1,18 @@
+{
+  "title": "govllm: runtime governance framework for LLMs",
+  "upload_type": "software",
+  "description": "Open-source runtime governance framework for LLM systems. Compliance is derived continuously from production observability: a panel of small local judge models scores each response against governance profiles mapped to the EU AI Act, GDPR and ANSSI criteria.",
+  "creators": [
+    {
+      "name": "Dussert, Jehanne",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0008-3247-2180"
+    }
+  ],
+  "license": "EUPL-1.2",
+  "keywords": ["AI governance", "LLM evaluation", "LLM-as-a-judge", "policy-as-code", "EU AI Act", "GDPR"],
+  "related_identifiers": [
+    {"identifier": "10.48550/arXiv.2605.24737", "relation": "isDocumentedBy", "scheme": "doi"},
+    {"identifier": "https://oecd.ai/en/catalogue/tools/govllm", "relation": "isReferencedBy", "scheme": "url"}
+  ]
+}

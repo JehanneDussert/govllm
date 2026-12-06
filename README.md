@@ -1,6 +1,6 @@
 # govllm
 
-> ⚠️ *Personal project — not affiliated with, funded by, or endorsed by any French public administration.*
+> ⚠️ *Personal project — not affiliated with, funded by, or endorsed by any employer or public administration.*
 
 > How do you justify a model choice six months after go-live?
 
@@ -11,6 +11,8 @@ Built out of a question I couldn't find a good answer to, working on LLM deploym
 [![License: EUPL-1.2](https://img.shields.io/badge/License-EUPL--1.2-00d4b8.svg)](LICENSE)
 [![Paper](https://img.shields.io/badge/arXiv-2605.24737-b31b1b.svg)](https://arxiv.org/abs/2605.24737)
 [![Dataset](https://img.shields.io/badge/HuggingFace-Dataset-yellow)](https://huggingface.co/datasets/JehanneDussert/govllm-compliance-corpus)
+[![OECD.AI](https://img.shields.io/badge/OECD.AI-Catalogue%20of%20Tools-0b4e8c)](https://oecd.ai/en/catalogue/tools/govllm)
+[![Interoperable Europe](https://img.shields.io/badge/Interoperable%20Europe-EUPL%20collection-003399)](https://interoperable-europe.ec.europa.eu/node/734444)
 [![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20Vue%203%20%7C%20Ollama-3a3a3a)](https://github.com/JehanneDussert/govllm)
 
 ![govllm demo](docs/screenshots/govllm-demo.gif)
@@ -41,6 +43,27 @@ Jehanne Dussert · arXiv:2605.24737 · May 2026
 Key findings: small-judge validity varies widely (51.5%–69.0% agreement with a 49-case ground truth, averaged over three question orderings) · question order may matter for some judges (phi4-mini: −11 pp when sub-questions are permuted, but not significant after correction over the 12 judge × ordering comparisons of the 6 judges run in three orderings: Bonferroni-adjusted 95% CI [−24.5, 0.0], Holm-adjusted p = 0.058) · parameter count is a poor proxy for governance quality. A specialised per-criterion judge panel and few-shot calibration gave positive but not statistically significant gains (details below).
 
 [Read the paper →](https://arxiv.org/abs/2605.24737) · [Annotated corpus (49 cases)](https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/corpus.json)
+
+**Recognition**
+- Listed in the [OECD.AI Catalogue of Tools & Metrics for Trustworthy AI](https://oecd.ai/en/catalogue/tools/govllm) (June 2026)
+- Featured in the European Commission's [Interoperable Europe EUPL collection](https://interoperable-europe.ec.europa.eu/node/734444) (June 2026)
+- Discussed on [Parlez-moi d'IA n°106](https://www.youtube.com/watch?v=VBzLZySLnWU&t=482s), Radio Cause Commune (September 2026, in French)
+
+**Cite**
+
+If you use govllm or its corpus, please cite the preprint (GitHub's *Cite this repository* button gives the same entry):
+
+```bibtex
+@misc{dussert2026judges,
+  title         = {Who Judges the Judges? Governance from Metrics: A Runtime Framework for Continuous LLM Compliance Monitoring},
+  author        = {Dussert, Jehanne},
+  year          = {2026},
+  eprint        = {2605.24737},
+  archivePrefix = {arXiv},
+  doi           = {10.48550/arXiv.2605.24737},
+  url           = {https://arxiv.org/abs/2605.24737}
+}
+```
 
 ---
 
@@ -318,3 +341,7 @@ Some documentation and automation scripts were generated with [Claude Code](http
 ## License
 
 EUPL-1.2
+
+## Author
+
+[Jehanne Dussert](https://www.jehannedussert.com/govllm) · ORCID [0009-0008-3247-2180](https://orcid.org/0009-0008-3247-2180)

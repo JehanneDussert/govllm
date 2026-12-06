@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use govllm or its corpus, please cite the preprint below."
+title: "govllm: runtime governance framework for LLMs"
+type: software
+authors:
+  - family-names: Dussert
+    given-names: Jehanne
+    orcid: "https://orcid.org/0009-0008-3247-2180"
+    website: "https://www.jehannedussert.com"
+repository-code: "https://github.com/JehanneDussert/govllm"
+url: "https://www.jehannedussert.com/govllm"
+license: EUPL-1.2
+keywords:
+  - AI governance
+  - LLM evaluation
+  - LLM-as-a-judge
+  - policy-as-code
+  - EU AI Act
+  - GDPR
+preferred-citation:
+  type: article
+  title: "Who Judges the Judges? Governance from Metrics: A Runtime Framework for Continuous LLM Compliance Monitoring"
+  authors:
+    - family-names: Dussert
+      given-names: Jehanne
+      orcid: "https://orcid.org/0009-0008-3247-2180"
+  year: 2026
+  month: 5
+  doi: "10.48550/arXiv.2605.24737"
+  url: "https://arxiv.org/abs/2605.24737"
+  identifiers:
+    - type: other
+      value: "arXiv:2605.24737"
