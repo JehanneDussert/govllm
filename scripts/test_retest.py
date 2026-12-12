@@ -45,6 +45,10 @@ Chance-corrected agreement (section "chance_corrected"): Cohen's kappa of judge 
 vs expected answers per judge and ordering, and a family of 8 tests "better than a
 constant compliant judge" (Holm, Bonferroni).
 
+Specialised panel (section "panel"): each criterion assigned to its most valid judge,
+compared with the best single judge on the same runs (in-sample: the panel is chosen on
+the cases it is evaluated on). Case bootstrap, seed 20261212, unadjusted CI.
+
 Writes docs/ground_truth/analysis/test_retest.json. Stdlib only.
 """
 
@@ -160,23 +164,31 @@ RUNS_BY_ORDER = {"original": ORIG, "reversed": ["retest-rev-r1", "retest-rev-r2"
                  "permuted": ["retest-perm-r1", "retest-perm-r2"]}
 
 
+def per_case_validity(data, j):
+    """Per ordering and case, mean agreement over the repetitions of that ordering
+    (unusable answers excluded; a case with no usable answer is absent), plus the worst
+    case (unusable = 0) and the criterion of each case."""
+    runs = {o: [data[(j, r)] for r in rr] for o, rr in RUNS_BY_ORDER.items()}
+    cases = sorted(runs["original"][0])
+    per_case = {o: {} for o in runs}
+    worst = {o: {} for o in runs}
+    for o, rs in runs.items():
+        for c in cases:
+            v = [run[c]["agreement"] for run in rs if run[c]["agreement"] is not None]
+            if v:
+                per_case[o][c] = statistics.mean(v)
+            worst[o][c] = statistics.mean(run[c]["agreement"] or 0.0 for run in rs)
+    crit_of = {c: runs["original"][0][c]["criterion"] for c in cases}
+    return runs, cases, per_case, worst, crit_of
+
+
 def validity(data, judges, B):
     """Validity of each judge from the repeated runs (the v2 source), with case-bootstrap CIs."""
     res = {}
     for j in judges:
-        runs = {o: [data[(j, r)] for r in rr] for o, rr in RUNS_BY_ORDER.items()}
+        runs, cases, per_case, worst, crit_of = per_case_validity(data, j)
         digests = sorted({row["digest"] for rs in runs.values() for run in rs for row in run.values()
                           if row["digest"]})
-        cases = sorted(runs["original"][0])
-        per_case = {o: {} for o in runs}
-        worst = {o: {} for o in runs}
-        for o, rs in runs.items():
-            for c in cases:
-                v = [run[c]["agreement"] for run in rs if run[c]["agreement"] is not None]
-                if v:
-                    per_case[o][c] = statistics.mean(v)
-                worst[o][c] = statistics.mean(run[c]["agreement"] or 0.0 for run in rs)
-        crit_of = {c: runs["original"][0][c]["criterion"] for c in cases}
         jr = {"digests": digests, "orders": {}}
         for o in runs:
             est = strip(cluster_bootstrap({c: [v] for c, v in per_case[o].items()}, B, f"validity:{j}:{o}"))
@@ -197,6 +209,50 @@ def validity(data, judges, B):
         jr["pooled"] = pooled
         res[label(j)] = jr
     return res
+
+
+PANEL_SEED = 20261212
+
+
+def panel(data, judges, B):
+    """Specialised per-criterion panel vs the best single judge, on the repeated runs.
+
+    Same pooling rule as validity(): per case, one value per ordering (mean over its
+    repetitions, unusable answers excluded). Each criterion is assigned to the judge with
+    the highest pooled agreement on that criterion; the best single judge is the one with
+    the highest pooled agreement overall (ties: first in sorted order). The panel is chosen
+    on the same cases it is evaluated on (in-sample), so its estimate is optimistic.
+    Difference: per case and ordering, panel minus best judge (orderings present for
+    both); case bootstrap, unadjusted (a single comparison).
+    """
+    by_judge = {j: per_case_validity(data, j) for j in judges}
+    orders = list(RUNS_BY_ORDER)
+    crit_of = by_judge[judges[0]][4]
+    cases = by_judge[judges[0]][1]
+
+    def pooled(j, keep):
+        pc = by_judge[j][2]
+        return statistics.mean(pc[o][c] for o in orders for c in cases if c in pc[o] and keep(c))
+
+    overall = {j: pooled(j, lambda c: True) for j in judges}
+    best = max(judges, key=lambda j: overall[j])
+    assignment = {cr: max(judges, key=lambda j: pooled(j, lambda c, cr=cr: crit_of[c] == cr))
+                  for cr in sorted(set(crit_of.values()))}
+    panel_vals, diffs = {}, {}
+    for c in cases:
+        pp, pb = by_judge[assignment[crit_of[c]]][2], by_judge[best][2]
+        panel_vals[c] = [pp[o][c] for o in orders if c in pp[o]]
+        diffs[c] = [pp[o][c] - pb[o][c] for o in orders if c in pp[o] and c in pb[o]]
+    est = strip(cluster_bootstrap(panel_vals, B, PANEL_SEED))
+    est.pop("p_two_sided_vs_0", None)
+    return {
+        "in_sample": True,
+        "seed": PANEL_SEED,
+        "assignment": {cr: label(j) for cr, j in assignment.items()},
+        "panel": est,
+        "best_single_judge": {"judge": label(best), "estimate": round(overall[best], 6)},
+        "panel_minus_best_single": strip(cluster_bootstrap(diffs, B, PANEL_SEED)),
+    }
 
 
 def cohen_kappa(tt, tf, ft, ff):
@@ -438,6 +494,7 @@ def main():
 
     out["validity"] = validity(data, judges, B)
     out["chance_corrected"] = chance_corrected(data, judges, B)
+    out["panel"] = panel(data, judges, B)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
