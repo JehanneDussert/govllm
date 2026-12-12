@@ -89,5 +89,11 @@ class JudgeConfig(BaseModel):
     # Compliance gate: a model (or a criterion of a model) scored on fewer evaluations
     # than this is excluded from AUTO routing with the reason "insufficient data".
     min_evaluations: int = Field(default=5, ge=1, le=1000)
+    # Judges whose evaluations feed the aggregates (Matrix, AUTO routing, SAS, drift
+    # watcher). None = every judge. When set, a result counts only if every judge that
+    # scored it is in the list; results whose judges are unknown are left out. Used to
+    # keep a miscalibrated judge out: with self-judged results excluded, a judge much
+    # harsher than the others lowers every generator's mean except its own.
+    aggregate_judges: list[str] | None = None
     error_rate_threshold: float | None = None
     policy_rules: str = ""
