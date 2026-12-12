@@ -29,7 +29,10 @@ from pathlib import Path
 from model_registry import slug_of
 
 RESULTS = Path("docs/benchmark/results")
-DB = ["docker", "exec", "-i", "langfuse-db", "psql", "-U", "langfuse", "-d", "langfuse", "-At", "-F", "\t"]
+# ON_ERROR_STOP: an SQL error (e.g. the self_judged column not migrated yet) fails the run
+# instead of returning no rows.
+DB = ["docker", "exec", "-i", "langfuse-db", "psql", "-U", "langfuse", "-d", "langfuse", "-At", "-F", "\t",
+      "-v", "ON_ERROR_STOP=1"]
 
 
 def psql(sql: str) -> list[list[str]]:
@@ -78,6 +81,9 @@ def main() -> None:
     print(f"self-judged: {len(flagged)} {dict(sources)}; judge unknown: {unknown}; source conflicts: {conflicts}")
     if not args.apply:
         print("dry run: nothing written (use --apply)")
+        return
+    if not flagged:
+        print("nothing to flag")
         return
     ids = ",".join(f"'{t}'" for t in flagged)
     res = psql(f"UPDATE govllm.eval_results SET self_judged = true WHERE trace_id IN ({ids}) AND NOT self_judged;")
