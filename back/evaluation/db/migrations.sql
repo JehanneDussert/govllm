@@ -136,6 +136,11 @@ ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS self_judged BOOLEAN NOT NULL D
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS restored_from TEXT;
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS restored_at   TIMESTAMPTZ;
 
+-- Judges that produced the result (distinct models over the criteria, sorted). Lets the
+-- aggregates keep only the configured judges (JudgeConfig.aggregate_judges). NULL = unknown
+-- (rows written before this column; scripts/backfill_eval_judges.py fills them in).
+ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judges TEXT[];
+
 CREATE INDEX IF NOT EXISTS idx_eval_results_trace   ON eval_results(trace_id);
 CREATE INDEX IF NOT EXISTS idx_eval_results_model   ON eval_results(model, use_case_id);
 CREATE INDEX IF NOT EXISTS idx_eval_results_created ON eval_results(evaluated_at);

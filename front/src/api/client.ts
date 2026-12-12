@@ -205,6 +205,7 @@ export interface JudgeConfig {
   variance_threshold: number
   score_window?: number // aggregates: last N evaluations per (model, use case)
   min_evaluations?: number // compliance gate: fewer evaluations = excluded (insufficient data)
+  aggregate_judges?: string[] | null // judges whose evaluations feed the aggregates (null = all)
   latency_threshold_ms: number | null
   score_threshold: number | null
   error_rate_threshold: number | null

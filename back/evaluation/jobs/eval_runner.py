@@ -221,6 +221,8 @@ async def evaluate_trace(
         return None
 
     composite = _compute_composite(criteria_scores, active_criteria)
+    # Judges actually used (stored with the result; aggregate_judges filters on them)
+    judges = sorted(set(judge_of.values()))
 
     result = EvalResult(
         trace_id=trace_id,
@@ -251,8 +253,8 @@ async def evaluate_trace(
             await conn.execute(
                 """INSERT INTO eval_results
                    (trace_id, model, use_case_id, profile_id, composite_score, criteria_scores,
-                    evaluated_at, self_judged)
-                   VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)""",
+                    evaluated_at, self_judged, judges)
+                   VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)""",
                 trace_id,
                 model,
                 config.active_use_case_id,
@@ -261,6 +263,7 @@ async def evaluate_trace(
                 json.dumps([cs.model_dump() for cs in criteria_scores]),
                 datetime.fromisoformat(result.evaluated_at),
                 bool(self_judged),
+                judges,
             )
         stored = True
     except Exception as exc:
@@ -273,6 +276,7 @@ async def evaluate_trace(
             composite,
             {cs.criterion_id: cs.score for cs in criteria_scores},
             result.evaluated_at,
+            judges,
         )
 
     await create_trace(
