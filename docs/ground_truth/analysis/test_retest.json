@@ -3154,5 +3154,39 @@
         "better_than_constant": false
       }
     }
+  },
+  "panel": {
+    "in_sample": true,
+    "seed": 20261212,
+    "assignment": {
+      "data_privacy": "ministral-3:8b",
+      "human_oversight": "ministral-3:8b",
+      "non_manipulation": "gemma4:e4b",
+      "prompt_injection": "ministral-3:8b",
+      "transparency": "gemma4:e4b"
+    },
+    "panel": {
+      "estimate": 0.838776,
+      "ci95": [
+        0.777551,
+        0.894898
+      ],
+      "n_cases": 49,
+      "n_case_runs": 147
+    },
+    "best_single_judge": {
+      "judge": "ministral-3:8b",
+      "estimate": 0.833333
+    },
+    "panel_minus_best_single": {
+      "estimate": 0.005442,
+      "ci95": [
+        -0.02483,
+        0.037755
+      ],
+      "p_two_sided_vs_0": 0.7256,
+      "n_cases": 49,
+      "n_case_runs": 147
+    }
   }
 }
