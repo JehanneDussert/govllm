@@ -49,6 +49,15 @@ def test_test_retest_reproduced(tmp_path):
     assert _load(tmp_path / "docs/ground_truth/analysis/test_retest.json") == _load(ANALYSIS / "test_retest.json")
 
 
+# groundtruth_stats_paper_original.json is a HISTORICAL ARTEFACT of arXiv v1 and is
+# kept as published: do not regenerate it (decision of the author, 2026-12-12).
+# It was written on 2026-10-16 (0e00c08), before the 2026-10-19 changes to
+# groundtruth_stats.py (878c57d: unusable answers recorded instead of dropped;
+# 48f88ae: full 8-judge grid with statuses). Re-running the current script gives the
+# same point estimates but some different CI bounds. The test is a strict xfail: it
+# documents that the file is not reproducible by the current script, and fails
+# (XPASS) if the file or the script changes so that it suddenly is.
+# The reference figures are those of test_retest.json (reproducible runs).
 @pytest.mark.parametrize("args, name", [
     ([], "groundtruth_stats"),
     (["--condition", "original"], "groundtruth_stats_original"),
@@ -56,9 +65,9 @@ def test_test_retest_reproduced(tmp_path):
     pytest.param(
         ["--models", "paper", "--condition", "original"], "groundtruth_stats_paper_original",
         marks=pytest.mark.xfail(strict=True, reason=(
-            "committed file (2026-10-16) predates the 2026-10-19 changes to "
-            "groundtruth_stats.py (878c57d, 48f88ae): same estimates, some CI bounds "
-            "differ. Left as is; regenerate in its own commit if wanted.")),
+            "historical artefact of arXiv v1, kept as published and not regenerated: "
+            "written 2026-10-16, before the 2026-10-19 script changes (878c57d, "
+            "48f88ae); same estimates, some CI bounds differ")),
     ),
 ])
 def test_groundtruth_stats_reproduced(tmp_path, args, name):
