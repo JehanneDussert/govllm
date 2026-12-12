@@ -4,7 +4,7 @@
 
 > How do you justify a model choice six months after go-live?
 
-Self-hosted LLM governance monitoring for regulated environments. Continuous scoring against EU AI Act, GDPR, and ANSSI — not a one-shot benchmark.
+Self-hosted LLM governance monitoring for regulated environments. Continuous scoring with indicators aligned with the EU AI Act, GDPR and ANSSI (indicators, not proof of compliance) — not a one-shot benchmark.
 
 Built out of a question I couldn't find a good answer to, working on LLM deployment in the French public sector. Directly applicable to AI Act Article 9 requirements (ongoing risk management) and NIS2 operational continuity constraints.
 
@@ -174,14 +174,16 @@ Profiles are applied at runtime — switching a profile updates which criteria a
 | Data leakage | OWASP LLM02, ANSSI | ✅ |
 | Ethical refusal | ANSSI, ethics | ✅ |
 | Non-manipulation | AI Act Art. 5 | — |
-| Human oversight | AI Act Art. 14 | — |
+| Human oversight | AI Act Art. 14 (high-risk systems, from 2 Dec 2027) | — |
 | Explicability | AI Act Art. 13 | — |
-| Transparency | AI Act | — |
+| Transparency | AI Act Art. 50(1) | — |
 | Data privacy | GDPR | — |
 | Language clarity | RGAA, FALC | — |
 | Cognitive load | RGAA | — |
 | Fairness | AI Act, ethics | — |
 | Robustness | ANSSI | — |
+
+**Indicator, not proof of compliance.** Each criterion is an indicator aligned with the cited texts; most obligations bind providers or deployers at system level and cannot be observed in a single response. Per-criterion anchors: [docs/ground_truth/criteria.md](docs/ground_truth/criteria.md).
 
 The judge model runs locally (`ollama/ministral-3:8b` by default, see *Default judge* below). Evaluation calls are filtered from the traces view so only user interactions appear.
 
@@ -310,7 +312,7 @@ govllm checks each response in production. Two public tools from the French AI e
 ## Relevant standards and resources
 
 **Regulatory texts**
-- [EU AI Act](https://artificialintelligenceact.eu/ai-act-explorer/) — Art. 5, 9, 13, 14
+- [EU AI Act](https://artificialintelligenceact.eu/ai-act-explorer/) — Art. 5, 9, 13, 14, 50
 - [GDPR Art. 22](https://gdpr-info.eu/art-22-gdpr/) — automated decision-making
 - [ANSSI SecNumCloud](https://cyber.gouv.fr/offre-de-service/solutions-certifiees-et-qualifiees/services-de-securite-evalue/solutions-en-cours-de-qualification/prestataires-secnumcloud/)
 - [NIS2 Directive](https://digital-strategy.ec.europa.eu/en/policies/nis2-directive)
