@@ -295,6 +295,18 @@ The scripts stop rather than mix two stacks in one file. Pinned versions, model 
 ---
 
 
+## Complementary tools
+
+govllm checks each response in production. Two public tools from the French AI evaluation ecosystem cover other stages:
+
+| Tool | Stage | What it checks |
+|---|---|---|
+| [PANAME](https://www.cnil.fr/fr/paname) (CNIL, Inria, PEReN, ANSSI) | Before deployment | Whether a model has memorised personal data (extraction tests, membership inference) |
+| [TrackLLM](https://www.trackllm.net/) ([INESIA](https://www.sgdsn.gouv.fr/nos-missions/anticiper-et-prevenir/evaluer-et-securiser-lia)) | Over the model's life | Whether a model served under the same name changes behaviour without notice |
+| govllm | In production | Whether each response complies with the active governance profile |
+
+---
+
 ## Relevant standards and resources
 
 **Regulatory texts**
