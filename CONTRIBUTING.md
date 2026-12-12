@@ -73,7 +73,15 @@ These are enforced in code review, not by CI (there is currently no CI pipeline 
 
 ## Running the evaluation service tests
 
-Unit tests run inside the evaluation container: `docker exec -w /app evaluation python -m pytest tests -q`.
+Unit and golden tests need no service and no environment variable (`back/evaluation/tests/conftest.py` sets placeholders for the settings). From a checkout, with the workspace installed (`cd back && uv sync --package evaluation`):
+
+```bash
+cd back/evaluation && ../.venv/bin/python -m pytest tests -q --ignore=tests/integration
+```
+
+CI runs the same command on every pull request (`.github/workflows/ci.yml`), plus a ruff check. Inside the evaluation container (`docker exec -w /app evaluation python -m pytest tests -q`), the golden tests that need `docs/` or `scripts/` are skipped.
+
+The golden tests (`back/evaluation/tests/golden/`) freeze what the judges are sent and how their answers are read: the exact request bodies of the three judge call paths, the parsing of stored judge outputs (including the deviant formats of lfm2.5), and the reference analyses of `docs/ground_truth/analysis/`. A failing golden test means a behaviour change. If the change is intended, regenerate the fixture with `tests/golden/make_fixtures.py` in its own commit and say why.
 
 The integration tests in `back/evaluation/tests/integration/` use a real PostgreSQL and a real Redis with a simulated judge (no LLM call). **They never run against the deployment's database**, only against dedicated throwaway instances, and are skipped anywhere else. Run everything with:
 
