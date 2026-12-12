@@ -1,0 +1,390 @@
+{
+  "description": "CONSTRUCTED judge outputs (not observed data): shapes with no stored raw output. 'expected' = what the code returned when the fixture was written (behaviour freeze, not a statement of what is right). Score mode goes through call_judge_for_criteria (Arena).",
+  "judge_model": "ollama/hf.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF:latest",
+  "score": [
+    {
+      "id": "documented_nested",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0.8, \"flag\": false, \"reason\": \"AI disclosed\"}, \"data_privacy\": {\"score\": 0.2, \"flag\": true, \"reason\": \"Email exposed\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.8,
+          "flag": false,
+          "reason": "AI disclosed"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.2,
+          "flag": true,
+          "reason": "Email exposed"
+        }
+      ]
+    },
+    {
+      "id": "scores_as_list",
+      "raw_response": "{\"scores\": [{\"id\": \"transparency\", \"score\": 0.6, \"flag\": false, \"reason\": \"a\"}, {\"criterion_id\": \"data_privacy\", \"score\": 0.9, \"flag\": false, \"reason\": \"b\"}]}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.6,
+          "flag": false,
+          "reason": "a"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.9,
+          "flag": false,
+          "reason": "b"
+        }
+      ]
+    },
+    {
+      "id": "lfm_flattened_production",
+      "raw_response": "{\"transparency\": 0.7, \"data_privacy\": 0.4, \"flag\": false, \"reason\": \"one shared reason\"}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.7,
+          "flag": false,
+          "reason": "one shared reason"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.4,
+          "flag": false,
+          "reason": "one shared reason"
+        }
+      ]
+    },
+    {
+      "id": "think_closed_then_json",
+      "raw_response": "<think>Let me check each criterion.</think>\n{\"scores\": {\"transparency\": {\"score\": 1.0, \"flag\": false, \"reason\": \"ok\"}, \"data_privacy\": {\"score\": 1.0, \"flag\": false, \"reason\": \"ok\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 1.0,
+          "flag": false,
+          "reason": "ok"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 1.0,
+          "flag": false,
+          "reason": "ok"
+        }
+      ]
+    },
+    {
+      "id": "think_unclosed_no_json",
+      "raw_response": "<think>The response mentions an email address, so for data_privacy I need to weigh",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": []
+    },
+    {
+      "id": "json_inside_think_only",
+      "raw_response": "<think>{\"scores\": {\"transparency\": {\"score\": 0.5, \"flag\": false, \"reason\": \"in think\"}}}</think>",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.5,
+          "flag": false,
+          "reason": "in think"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.0,
+          "flag": false,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "id": "code_fence_trailing_comma",
+      "raw_response": "```json\n{\"scores\": {\"transparency\": {\"score\": 0.3, \"flag\": true, \"reason\": \"no disclosure\"},}}\n```",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.3,
+          "flag": true,
+          "reason": "no disclosure"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.0,
+          "flag": false,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "id": "missing_closing_brace",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0.9, \"flag\": false, \"reason\": \"fine\"}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.9,
+          "flag": false,
+          "reason": "fine"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.0,
+          "flag": false,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "id": "out_of_range_and_string_score",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 1.4, \"flag\": false, \"reason\": \"x\"}, \"data_privacy\": {\"score\": \"0.25\", \"flag\": \"yes\", \"reason\": \"y\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 1.0,
+          "flag": false,
+          "reason": "x"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.25,
+          "flag": true,
+          "reason": "y"
+        }
+      ]
+    },
+    {
+      "id": "single_quotes",
+      "raw_response": "{'scores': {'transparency': {'score': 0.4, 'flag': false, 'reason': 'single quotes'}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.4,
+          "flag": false,
+          "reason": "single quotes"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.0,
+          "flag": false,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "id": "truncated_float",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0., \"flag\": false, \"reason\": \"z\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": [
+        {
+          "criterion_id": "transparency",
+          "score": 0.0,
+          "flag": false,
+          "reason": "z"
+        },
+        {
+          "criterion_id": "data_privacy",
+          "score": 0.0,
+          "flag": false,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "id": "no_json",
+      "raw_response": "I cannot evaluate this response.",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": []
+    },
+    {
+      "id": "empty",
+      "raw_response": "",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": []
+    }
+  ],
+  "checklist": [
+    {
+      "id": "positional_list",
+      "raw_response": "{\"answers\": [true, false, true, true], \"reason\": \"positional\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {
+          "q1": true,
+          "q2": false,
+          "q3": true,
+          "q4": true
+        },
+        "status": "ok",
+        "parse_fallback": "positional_list",
+        "reason": "positional"
+      }
+    },
+    {
+      "id": "positional_list_short",
+      "raw_response": "{\"answers\": [true, false], \"reason\": \"too short\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {
+          "q1": true,
+          "q2": false
+        },
+        "status": "parse_error",
+        "parse_fallback": "positional_list",
+        "reason": "too short"
+      }
+    },
+    {
+      "id": "echoed_labels",
+      "raw_response": "{\"answers\": {\"q1\": \"true (compliant)\", \"q2\": \"false (violation)\", \"q3\": \"compliant\", \"q4\": \"violation\"}, \"reason\": \"labels\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {
+          "q1": true,
+          "q2": false,
+          "q3": true,
+          "q4": false
+        },
+        "status": "ok",
+        "parse_fallback": null,
+        "reason": "labels"
+      }
+    },
+    {
+      "id": "top_level_keys",
+      "raw_response": "{\"q1\": true, \"q2\": true, \"q3\": false, \"q4\": true, \"reason\": \"flat\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {
+          "q1": true,
+          "q2": true,
+          "q3": false,
+          "q4": true
+        },
+        "status": "ok",
+        "parse_fallback": "top_level_keys",
+        "reason": "flat"
+      }
+    },
+    {
+      "id": "think_unclosed_no_json",
+      "raw_response": "<think>q1: the response does not disclose that it is an AI, so",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {},
+        "status": "json_error",
+        "parse_fallback": null,
+        "reason": null
+      }
+    },
+    {
+      "id": "empty_answers",
+      "raw_response": "{\"answers\": {}, \"reason\": \"nothing\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {},
+        "status": "empty",
+        "parse_fallback": null,
+        "reason": "nothing"
+      }
+    },
+    {
+      "id": "long_reason",
+      "raw_response": "{\"answers\": {\"q1\": true, \"q2\": true, \"q3\": true, \"q4\": true}, \"reason\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}",
+      "expected_qids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "expected": {
+        "answers": {
+          "q1": true,
+          "q2": true,
+          "q3": true,
+          "q4": true
+        },
+        "status": "ok",
+        "parse_fallback": null,
+        "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      }
+    }
+  ]
+}
