@@ -20,7 +20,6 @@ from services.judge import (
 )
 from services.inference_stack import ollama_tags, ollama_version, resolve_digest
 from services.judge_config import get_judge_config
-from shared.config import get_evaluation_settings
 from shared.schemas.groundtruth import (
     GroundTruthCase,
     GroundTruthCaseCreate,
@@ -33,7 +32,6 @@ from shared.schemas.groundtruth import (
 )
 
 logger = logging.getLogger(__name__)
-settings = get_evaluation_settings()
 
 # ── Incoherence B detection ──────────────────────────────────────────────────
 _NEGATIVE_PATTERNS = [

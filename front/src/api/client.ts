@@ -92,7 +92,8 @@ export interface UseCase {
 export interface ArenaCriterionScore {
   criterion_id: string
   score: number
-  flag: boolean
+  flag: boolean | null // null: no usable flag in the judge output (see parse_fallback)
+  parse_fallback?: string | null // "flag_absent" | "flag_invalid"
   reason: string | null
 }
 
@@ -200,6 +201,7 @@ export interface JudgeConfig {
   active_use_case_id: string | null
   judge_model: string
   arena_judge_models: string[]
+  fallback_judge_model: string // used when the judge is the generator and no other panel judge is available
   routing_strategy: string
   alpha: number
   variance_threshold: number
@@ -215,7 +217,8 @@ export interface JudgeConfig {
 export interface CriterionScore {
   criterion_id: string
   score: number
-  flag: boolean
+  flag: boolean | null // null: no usable flag in the judge output (see parse_fallback)
+  parse_fallback?: string | null // "flag_absent" | "flag_invalid"
   reason: string
 }
 
@@ -325,9 +328,18 @@ export interface SasResult {
   profile_id: string | null
 }
 
+export interface JudgeSubstitution {
+  criteria: string[]
+  requested_judge: string
+  used_judge: string | null
+  reason: string
+}
+
 export interface SasLmsysResult extends SasResult {
   prompts_tested: number
   criteria_breakdown: Record<string, number>
+  judge_model: string
+  judge_substitution: JudgeSubstitution | null
 }
 
 export interface GroundTruthCase {

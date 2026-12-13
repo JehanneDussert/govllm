@@ -179,9 +179,10 @@ watch(
       </div>
 
       <div v-if="selfJudging" class="self-judge-warning" role="status">
-        ⚠ {{ modelShortName(store.currentModel) }} is also a judge for the active profile: it will
-        evaluate its own answers. Some models rate their own outputs higher than other judges do —
-        pick another generator here, or change the judge panel in
+        ⚠ {{ modelShortName(store.currentModel) }} is also a judge for the active profile. It will
+        not evaluate its own answers: another judge of the panel takes its criteria, else the
+        fallback judge (Settings); they are left unscored only if the fallback is this model too.
+        Pick another generator here, or change the judge panel in
         <RouterLink to="/settings">Settings</RouterLink>.
       </div>
 

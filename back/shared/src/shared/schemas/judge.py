@@ -75,6 +75,9 @@ class JudgeConfig(BaseModel):
     active_use_case_id: str | None = None
     judge_model: str = "ollama/gemma3:4b"
     arena_judge_models: list[str] = []  # empty → fall back to settings.benchmark_models
+    # Judge used when the requested judge generated the answer and no other judge of
+    # the effective panel is available (#36). Refusal only if it is the generator too.
+    fallback_judge_model: str = "ollama/gemma4:e4b"
     routing_strategy: str = (
         "best_score"  # best_score | progression | stability | strict
     )

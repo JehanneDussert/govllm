@@ -113,7 +113,7 @@ async def list_sessions(
             for jr in judge_rows:
                 score_rows = await conn.fetch(
                     """
-                    SELECT criterion_id, score, flag, reason
+                    SELECT criterion_id, score, flag, reason, parse_fallback
                     FROM arena_criterion_scores
                     WHERE judge_id = $1
                     """,

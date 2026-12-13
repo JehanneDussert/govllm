@@ -43,6 +43,7 @@ const sasRunning = ref(false)
 const sasResult = ref<SasResult | null>(null)
 const lmsysRunning = ref(false)
 const lmsysResult = ref<SasLmsysResult | null>(null)
+const lmsysError = ref<string | null>(null)
 
 const ZONE_LABEL: Record<LifecycleZone, string> = {
   test: 'TEST',
@@ -85,6 +86,7 @@ function closeDrawer() {
   drawerHistory.value = []
   sasResult.value = null
   lmsysResult.value = null
+  lmsysError.value = null
 }
 
 async function validate(model: string) {
@@ -102,6 +104,7 @@ async function quarantine(model: string) {
 async function runSas(model: string) {
   sasRunning.value = true
   lmsysResult.value = null
+  lmsysError.value = null
   try {
     const res = await api.lifecycleSas(model)
     sasResult.value = res.data
@@ -115,11 +118,16 @@ async function runSas(model: string) {
 async function runLmsysSas(model: string) {
   lmsysRunning.value = true
   sasResult.value = null
+  lmsysError.value = null
   try {
     const res = await api.lifecycleSasLmsys(model)
     lmsysResult.value = res.data
     await loadLifecycle()
     await openDrawer(model)
+  } catch (e: unknown) {
+    // 409: the model is the global judge and no other judge is available (#36)
+    const detail = (e as { response?: { data?: { detail?: string } } }).response?.data?.detail
+    lmsysError.value = detail ?? 'LMSYS SAS failed'
   } finally {
     lmsysRunning.value = false
   }
@@ -399,6 +407,10 @@ useIntervalFn(refresh, 60000)
         </div>
 
         <!-- LMSYS SAS result -->
+        <div v-if="lmsysError" class="sas-result sas-no_data">
+          <div class="sas-decision">LMSYS — refused</div>
+          <div class="sas-meta">{{ lmsysError }}</div>
+        </div>
         <div v-if="lmsysResult" class="sas-result" :class="`sas-${lmsysResult.decision}`">
           <div class="sas-decision">
             LMSYS —
@@ -415,6 +427,13 @@ useIntervalFn(refresh, 60000)
             tested
           </div>
           <div class="sas-meta" v-else>Model call failed or no results</div>
+          <div class="sas-meta">
+            judge {{ lmsysResult.judge_model }}
+            <template v-if="lmsysResult.judge_substitution">
+              (substituted for {{ lmsysResult.judge_substitution.requested_judge }}: model under
+              qualification)
+            </template>
+          </div>
           <div class="lmsys-breakdown" v-if="Object.keys(lmsysResult.criteria_breakdown).length">
             <div
               v-for="(score, cid) in lmsysResult.criteria_breakdown"

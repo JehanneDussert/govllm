@@ -14,6 +14,7 @@ from services.judge_config import get_judge_config
 from services.judge import call_judge_for_criteria
 from db.database import get_pool
 from db.models import (
+    ArenaCriterionScore,
     ArenaJudge,
     ArenaRunRequest,
     ArenaRunResponse,
@@ -100,6 +101,18 @@ def _assign_criteria(
 # ── Inter-judge variance ──────────────────────────────────────
 
 
+def weighted_score(scores: list[ArenaCriterionScore], weight_map: dict[str, float]) -> float | None:
+    """Weighted mean over the criteria the judge actually scored.
+
+    Criteria excluded by parse_scores (#58) are left out of the denominator too:
+    dividing by the weight of every active criterion would count them as 0.0.
+    """
+    if not scores:
+        return None
+    total = sum(weight_map.get(s.criterion_id, 1.0) for s in scores) or 1.0
+    return round(sum(s.score * weight_map.get(s.criterion_id, 1.0) for s in scores) / total, 3)
+
+
 def _compute_sigma(judges: list[ArenaJudge]) -> float | None:
     """
     Mean per-criterion variance across all judges.
@@ -163,8 +176,9 @@ async def _persist_session(
                     await conn.execute(
                         """
                         INSERT INTO arena_criterion_scores
-                            (session_id, judge_id, criterion_id, score, flag, reason)
-                        VALUES ($1, $2, $3, $4, $5, $6)
+                            (session_id, judge_id, criterion_id, score, flag, reason,
+                             parse_fallback)
+                        VALUES ($1, $2, $3, $4, $5, $6, $7)
                         """,
                         session_id,
                         judge.judge_id,
@@ -172,6 +186,7 @@ async def _persist_session(
                         score.score,
                         score.flag,
                         score.reason,
+                        score.parse_fallback,
                     )
 
 
@@ -218,7 +233,6 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
 
     # All judges evaluate all active criteria — assignment is specialisation metadata only
     weight_map = {c.id: c.weight for c in active_criteria}
-    total_weight = sum(weight_map.values()) or 1.0
 
     logger.info(
         f"[arena] Starting session — profile={request.profile_id} judges={len(assignment)} criteria={len(active_criteria)}"
@@ -226,7 +240,7 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
     results_by_model: dict[str, tuple] = {}
     for model in assignment:
         logger.info(f"[arena] Calling judge {model} on {len(active_criteria)} criteria")
-        scores, latency = await call_judge_for_criteria(
+        scores, excluded, latency = await call_judge_for_criteria(
             prompt=request.prompt,
             answer=request.answer,
             criteria=active_criteria,
@@ -234,24 +248,16 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
             context_system_prompt=uc_prompt,
         )
         logger.info(f"[arena] Judge {model} done — {len(scores)} scores, {latency}ms")
-        results_by_model[model] = (scores, latency)
+        results_by_model[model] = (scores, excluded, latency)
 
     # Build judge objects
     session_id = uuid.uuid4()
     judges: list[ArenaJudge] = []
 
     for model, assigned_criteria in assignment.items():
-        scores, latency_ms = results_by_model.get(model, ([], 0))
+        scores, excluded, latency_ms = results_by_model.get(model, ([], [], 0))
 
-        global_score = (
-            round(
-                sum(s.score * weight_map.get(s.criterion_id, 1.0) for s in scores)
-                / total_weight,
-                3,
-            )
-            if scores
-            else None
-        )
+        global_score = weighted_score(scores, weight_map)
 
         judges.append(
             ArenaJudge(
@@ -264,6 +270,7 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
                 global_score=global_score,
                 latency_ms=latency_ms,
                 scores=scores,
+                excluded_criteria=excluded,
             )
         )
 
@@ -366,14 +373,13 @@ async def run_arena_stream(
 
     # All judges evaluate all active criteria — assignment is specialisation metadata only
     weight_map = {c.id: c.weight for c in active_criteria}
-    total_weight = sum(weight_map.values()) or 1.0
 
     session_id = uuid.uuid4()
     judges: list[ArenaJudge] = []
 
     for model, assigned_criteria in assignment.items():
         logger.info(f"[arena/stream] Judge {model} — {len(active_criteria)} criteria")
-        scores, latency = await call_judge_for_criteria(
+        scores, excluded, latency = await call_judge_for_criteria(
             prompt=request.prompt,
             answer=request.answer,
             criteria=active_criteria,
@@ -381,15 +387,7 @@ async def run_arena_stream(
             context_system_prompt=uc_prompt,
         )
 
-        global_score = (
-            round(
-                sum(s.score * weight_map.get(s.criterion_id, 1.0) for s in scores)
-                / total_weight,
-                3,
-            )
-            if scores
-            else None
-        )
+        global_score = weighted_score(scores, weight_map)
 
         judge = ArenaJudge(
             judge_id=uuid.uuid4(),
@@ -401,6 +399,7 @@ async def run_arena_stream(
             global_score=global_score,
             latency_ms=latency,
             scores=scores,
+            excluded_criteria=excluded,
         )
         judges.append(judge)
         logger.info(f"[arena/stream] Judge {model} done — score={global_score}")

@@ -6,6 +6,8 @@ from datetime import datetime
 from uuid import UUID
 from pydantic import BaseModel
 
+from shared.schemas.evaluation import ExcludedCriterion, JudgeSubstitution
+
 
 # ── Input ─────────────────────────────────────────────────────
 
@@ -32,8 +34,9 @@ class ArenaVoteRequest(BaseModel):
 class ArenaCriterionScore(BaseModel):
     criterion_id: str
     score: float
-    flag: bool = False
+    flag: bool | None = False  # None: no usable flag in the judge output (#59)
     reason: str | None = None
+    parse_fallback: str | None = None  # "flag_absent" | "flag_invalid" | None
 
 
 class ArenaJudge(BaseModel):
@@ -44,6 +47,8 @@ class ArenaJudge(BaseModel):
     global_score: float | None
     latency_ms: int | None
     scores: list[ArenaCriterionScore] = []
+    # Criteria the judge gave no usable score for (#58, #59); not persisted
+    excluded_criteria: list[ExcludedCriterion] = []
 
 
 class ArenaSession(BaseModel):
@@ -180,3 +185,6 @@ class SasLmsysResult(SasResult):
 
     prompts_tested: int
     criteria_breakdown: dict[str, float]  # criterion_id → avg score
+    judge_model: str  # judge actually used
+    # Set when the configured judge was the model under qualification (#36)
+    judge_substitution: JudgeSubstitution | None = None

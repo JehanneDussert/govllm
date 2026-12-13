@@ -1,7 +1,9 @@
 """Unit and golden tests run without the evaluation service's environment.
 
-EvaluationSettings (shared/config.py) requires 10 variables, and services/judge.py and
-services/groundtruth.py read them at import time. Placeholders are set here, only
+EvaluationSettings (shared/config.py) requires 10 variables, and several service modules
+read them at import time (db/database.py, services/inference_stack.py,
+services/judge_config.py, jobs/eval_runner.py, ...). The judge engine itself
+(services/judge.py) does not: it gets its settings and HTTP client when built. Placeholders are set here, only
 where a variable is missing (a real environment, e.g. inside the container, wins).
 The placeholder hosts use the reserved .invalid TLD: nothing can be reached with them.
 The integration tests keep their own guard (tests/integration/conftest.py): with these

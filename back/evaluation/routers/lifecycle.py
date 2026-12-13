@@ -11,7 +11,13 @@ from db.models import (
     SasResult,
     SasLmsysResult,
 )
-from services.lifecycle import get_status, set_zone, run_sas, run_sas_lmsys
+from services.lifecycle import (
+    SelfJudgingRefused,
+    get_status,
+    run_sas,
+    run_sas_lmsys,
+    set_zone,
+)
 from shared.config import get_evaluation_settings
 
 router = APIRouter(prefix="/lifecycle", tags=["lifecycle"])
@@ -77,7 +83,10 @@ async def sas_lmsys(req: SasRequest, n_prompts: int = Query(10, ge=1, le=20)):
         raise HTTPException(
             status_code=404, detail=f"Model '{req.model}' not in benchmark_models."
         )
-    return await run_sas_lmsys(req.model, req.profile_id, n_prompts)
+    try:
+        return await run_sas_lmsys(req.model, req.profile_id, n_prompts)
+    except SelfJudgingRefused as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @router.get("/history", response_model=LifecycleHistory)
