@@ -28,8 +28,10 @@ from services.groundtruth import (
     build_checklist_prompt,
     compute_agreement,
     extract_checklist_json,
-    settings,
 )
+from shared.config import get_evaluation_settings
+
+settings = get_evaluation_settings()
 
 MODEL = "ollama/qwen3:1.7b"
 EVALUATION_URL = os.environ.get("EVALUATION_URL", "http://localhost:8003")

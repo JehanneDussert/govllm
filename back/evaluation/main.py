@@ -4,6 +4,8 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from routers.benchmark import router as benchmark_router
@@ -18,6 +20,7 @@ from shared.config import get_evaluation_settings
 from db.database import run_migrations, close_pool
 from services.scores import rebuild_cache
 from services.judge_config import DEFAULT_JUDGE_MODEL, get_judge_config
+from services.judge import JudgeEngine, ModelQuirks, configure_engine
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -60,6 +63,17 @@ async def _warn_if_judge_drifted() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # The judge engine gets its HTTP client and settings here, not at import time.
+    # One client for every judge call; the timeout is set per request.
+    judge_http = httpx.AsyncClient()
+    configure_engine(
+        JudgeEngine(
+            base_url=settings.litellm_base_url,
+            api_key=settings.litellm_api_key,
+            client=judge_http,
+            quirks=ModelQuirks.from_file(),
+        )
+    )
     await run_migrations()
     try:
         # Redis is a cache of eval_results: rebuild it so the aggregates never start empty
@@ -75,6 +89,8 @@ async def lifespan(app: FastAPI):
     except asyncio.CancelledError:
         pass
     await close_pool()
+    configure_engine(None)
+    await judge_http.aclose()
 
 
 app = FastAPI(

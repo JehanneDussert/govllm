@@ -5,6 +5,11 @@
 """
 Shared judge utilities — used by eval_runner, arena, lifecycle and groundtruth.
 Single source of truth for LiteLLM judge calls: call_judge().
+
+The engine reads no settings at import time. A JudgeEngine receives its HTTP
+client, the LiteLLM URL and key, and the model quirks when it is built; the
+service builds one at startup (main.py lifespan) and installs it with
+configure_engine(). The module-level functions below use the installed engine.
 """
 
 from __future__ import annotations
@@ -17,20 +22,13 @@ from pathlib import Path
 
 import httpx
 
-from shared.config import get_evaluation_settings
 from shared.schemas.judge import JudgeCriterion
 from db.models import ArenaCriterionScore
 
-settings = get_evaluation_settings()
 logger = logging.getLogger(__name__)
 
 # Judge-model-specific call quirks — single source of truth, see model_quirks.json
-_QUIRKS = json.loads((Path(__file__).parent.parent / "model_quirks.json").read_text())
-_NO_THINK_MODELS = set(_QUIRKS["no_think_models"])
-_EXTENDED_TOKEN_MODELS = set(_QUIRKS["extended_token_models"])
-_LARGE_CTX_MODELS = set(_QUIRKS["large_ctx_models"])
-_EXTENDED_MAX_TOKENS = _QUIRKS["extended_max_tokens"]
-_EXTENDED_NUM_CTX = _QUIRKS["extended_num_ctx"]
+QUIRKS_PATH = Path(__file__).parent.parent / "model_quirks.json"
 
 
 def build_judge_prompt(
@@ -233,44 +231,157 @@ class JudgeCall:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class ModelQuirks:
+    """Judge-model-specific request parameters (model_quirks.json)."""
+
+    no_think_models: frozenset[str]
+    extended_token_models: frozenset[str]
+    large_ctx_models: frozenset[str]
+    extended_max_tokens: int
+    extended_num_ctx: int
+
+    @classmethod
+    def from_file(cls, path: Path = QUIRKS_PATH) -> ModelQuirks:
+        q = json.loads(Path(path).read_text())
+        return cls(
+            no_think_models=frozenset(q["no_think_models"]),
+            extended_token_models=frozenset(q["extended_token_models"]),
+            large_ctx_models=frozenset(q["large_ctx_models"]),
+            extended_max_tokens=q["extended_max_tokens"],
+            extended_num_ctx=q["extended_num_ctx"],
+        )
+
+    def no_think_suffix(self, judge_model: str) -> str:
+        # /no_think must be appended to the USER message so Ollama's chat template
+        # picks it up as a directive and disables thinking mode at the template level.
+        # Placing it in the system prompt has no effect on Qwen3's thinking toggle.
+        return " /no_think" if judge_model in self.no_think_models else ""
+
+    def score_params(self, judge_model: str) -> dict:
+        """Request parameters of a score-mode call."""
+        return {
+            "temperature": 0.0,
+            "max_tokens": (
+                self.extended_max_tokens
+                if judge_model in self.extended_token_models
+                else 2048
+            ),
+            **(
+                {"options": {"num_ctx": self.extended_num_ctx}}
+                if judge_model in self.large_ctx_models
+                else {}
+            ),
+        }
+
+    def checklist_params(self, judge_model: str) -> dict:
+        """Request parameters of a checklist-mode call.
+
+        qwen3 ignores /no_think and enters thinking mode without think=False,
+        generating thousands of <think> tokens. max_tokens is also broken for
+        qwen3 via LiteLLM (returns empty content). Use think=False instead.
+        """
+        params: dict = {"temperature": 0.0}
+        if judge_model in self.no_think_models:
+            params["think"] = False
+        elif judge_model in self.extended_token_models:
+            params["max_tokens"] = self.extended_max_tokens
+            params["options"] = {"num_ctx": self.extended_num_ctx}
+        else:
+            params["max_tokens"] = 400
+        return params
+
+
+class JudgeEngine:
+    """Sends judge requests through LiteLLM with an injected HTTP client.
+
+    base_url / api_key: LiteLLM endpoint and key. client: an httpx.AsyncClient
+    owned by the caller (closed by the caller). quirks: model quirks, read from
+    model_quirks.json when not given. The timeout is set per request.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        client: httpx.AsyncClient,
+        quirks: ModelQuirks | None = None,
+    ) -> None:
+        self.base_url = base_url
+        self.api_key = api_key
+        self.client = client
+        self.quirks = quirks or ModelQuirks.from_file()
+
+    async def call(
+        self,
+        judge_model: str,
+        messages: list[dict],
+        params: dict,
+        timeout: float,
+    ) -> JudgeCall:
+        """Send one non-streaming chat completion request to a judge.
+
+        Body: {"model", "messages", "stream": false, **params}, in that order.
+        Never raises: a failed call is returned with `error` set.
+        """
+        t0 = time.monotonic()
+        try:
+            r = await self.client.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "model": judge_model,
+                    "messages": messages,
+                    "stream": False,
+                    **params,
+                },
+                timeout=timeout,
+            )
+            r.raise_for_status()
+            content = r.json()["choices"][0]["message"]["content"]
+        except Exception as e:
+            return JudgeCall(
+                content=None,
+                error=str(e),
+                latency_ms=int((time.monotonic() - t0) * 1000),
+            )
+        return JudgeCall(
+            content=content, error=None, latency_ms=int((time.monotonic() - t0) * 1000)
+        )
+
+
+_engine: JudgeEngine | None = None
+
+
+def configure_engine(engine: JudgeEngine | None) -> JudgeEngine | None:
+    """Install the engine used by the module-level functions; returns the previous one."""
+    global _engine
+    previous, _engine = _engine, engine
+    return previous
+
+
+def get_engine() -> JudgeEngine:
+    if _engine is None:
+        raise RuntimeError(
+            "No judge engine configured: call services.judge.configure_engine() "
+            "at startup (the evaluation service does it in main.py lifespan)."
+        )
+    return _engine
+
+
 def no_think_suffix(judge_model: str) -> str:
-    # /no_think must be appended to the USER message so Ollama's chat template
-    # picks it up as a directive and disables thinking mode at the template level.
-    # Placing it in the system prompt has no effect on Qwen3's thinking toggle.
-    return " /no_think" if judge_model in _NO_THINK_MODELS else ""
+    return get_engine().quirks.no_think_suffix(judge_model)
 
 
 def score_request_params(judge_model: str) -> dict:
     """Request parameters of a score-mode call (see model_quirks.json)."""
-    return {
-        "temperature": 0.0,
-        "max_tokens": (
-            _EXTENDED_MAX_TOKENS if judge_model in _EXTENDED_TOKEN_MODELS else 2048
-        ),
-        **(
-            {"options": {"num_ctx": _EXTENDED_NUM_CTX}}
-            if judge_model in _LARGE_CTX_MODELS
-            else {}
-        ),
-    }
+    return get_engine().quirks.score_params(judge_model)
 
 
 def checklist_request_params(judge_model: str) -> dict:
-    """Request parameters of a checklist-mode call (see model_quirks.json).
-
-    qwen3 ignores /no_think and enters thinking mode without think=False,
-    generating thousands of <think> tokens. max_tokens is also broken for
-    qwen3 via LiteLLM (returns empty content). Use think=False instead.
-    """
-    params: dict = {"temperature": 0.0}
-    if judge_model in _NO_THINK_MODELS:
-        params["think"] = False
-    elif judge_model in _EXTENDED_TOKEN_MODELS:
-        params["max_tokens"] = _EXTENDED_MAX_TOKENS
-        params["options"] = {"num_ctx": _EXTENDED_NUM_CTX}
-    else:
-        params["max_tokens"] = 400
-    return params
+    """Request parameters of a checklist-mode call (see model_quirks.json)."""
+    return get_engine().quirks.checklist_params(judge_model)
 
 
 async def call_judge(
@@ -279,35 +390,8 @@ async def call_judge(
     params: dict,
     timeout: float,
 ) -> JudgeCall:
-    """Send one non-streaming chat completion request to a judge through LiteLLM.
-
-    Body: {"model", "messages", "stream": false, **params}, in that order.
-    Never raises: a failed call is returned with `error` set.
-    """
-    t0 = time.monotonic()
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            r = await client.post(
-                f"{settings.litellm_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.litellm_api_key}"},
-                json={
-                    "model": judge_model,
-                    "messages": messages,
-                    "stream": False,
-                    **params,
-                },
-            )
-            r.raise_for_status()
-            content = r.json()["choices"][0]["message"]["content"]
-    except Exception as e:
-        return JudgeCall(
-            content=None,
-            error=str(e),
-            latency_ms=int((time.monotonic() - t0) * 1000),
-        )
-    return JudgeCall(
-        content=content, error=None, latency_ms=int((time.monotonic() - t0) * 1000)
-    )
+    """Send one judge request with the installed engine (JudgeEngine.call)."""
+    return await get_engine().call(judge_model, messages, params, timeout)
 
 
 async def call_judge_score(
