@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from services.groundtruth import (
     STATUS_OK,
-    _call_judge_checklist,
+    call_judge_checklist,
     compute_checklist_score,
 )
 from services.judge_config import get_judge_config
@@ -214,7 +214,7 @@ async def evaluate_candidate_window(window: CandidateWindow) -> dict:
         if criterion not in IDENTITY_CHECKLIST_QUESTIONS:
             continue
         prompt = _build_identity_prompt(criterion, window)
-        call = await _call_judge_checklist(
+        call = await call_judge_checklist(
             prompt,
             config.judge_model,
             expected_qids=list(IDENTITY_CHECKLIST_QUESTIONS[criterion]),

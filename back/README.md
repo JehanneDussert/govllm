@@ -119,7 +119,7 @@ back/
 └── evaluation/
     ├── jobs/eval_runner.py        # async evaluation orchestrator (panel dispatch, dual-write Redis + PostgreSQL)
     ├── services/
-    │   ├── judge.py               # _build_judge_prompt, _call_judge, _extract_json
+    │   ├── judge.py               # call_judge (single LiteLLM judge call), build_judge_prompt, extract_json
     │   ├── judge_config.py        # built-in profiles + DEFAULT_CONFIG
     │   ├── arena.py               # run_arena, _compute_sigma, _detect_family
     │   ├── lifecycle.py           # get_status, set_zone, run_sas

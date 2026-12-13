@@ -5,10 +5,12 @@ the current code with them). Nothing here changes application code: httpx.AsyncC
 is swapped for a client on an httpx.MockTransport for the duration of a capture.
 
 Call paths covered (audit STATUS_2026-12.md, "three call paths"):
-  - score:      services/judge.py::_call_judge (through call_judge_for_criteria for
-                the Arena, and directly with a runner-style prompt)
-  - checklist:  services/groundtruth.py::_call_judge_checklist
-  - warmup:     services/groundtruth.py::_warmup_model (inline call)
+Since fix/judge-call-path all three go through services/judge.py::call_judge; the
+entry points differ by messages and request parameters only:
+  - score:      services/judge.py::call_judge_score (through call_judge_for_criteria
+                for the Arena, and directly with a runner-style prompt)
+  - checklist:  services/groundtruth.py::call_judge_checklist
+  - warmup:     services/groundtruth.py::warmup_model
 """
 
 from __future__ import annotations
@@ -159,12 +161,12 @@ def capture_payloads() -> list[dict]:
     # 1. checklist: 5 criteria x 3 orders x 4 judges
     for case in sample_cases():
         for order in ORDERS:
-            prompt = groundtruth._build_checklist_prompt(
+            prompt = groundtruth.build_checklist_prompt(
                 case["criterion"], case["prompt"], case["response"], order
             )
             for j in SAMPLE_JUDGES:
                 with mock_litellm(lambda b: CHECKLIST_REPLY) as cap:
-                    call = asyncio.run(groundtruth._call_judge_checklist(
+                    call = asyncio.run(groundtruth.call_judge_checklist(
                         prompt, j, expected_qids=["q1", "q2", "q3", "q4"]
                     ))
                 assert call.status == groundtruth.STATUS_OK
@@ -187,7 +189,7 @@ def capture_payloads() -> list[dict]:
             out.append(_record(
                 f"score_arena/{crit.id}/{j}", "score", j,
                 {"case_id": case["id"], "criteria": [crit.id]},
-                judge._build_judge_prompt(case["prompt"], case["response"], [crit], None, ""),
+                judge.build_judge_prompt(case["prompt"], case["response"], [crit], None, ""),
                 _one(cap), base, key,
             ))
 
@@ -195,7 +197,7 @@ def capture_payloads() -> list[dict]:
     #    rules, calibration notes, use case system prompt (as jobs/eval_runner.py builds it)
     case = sample_cases()[0]
     crits = [crit_by_id[c] for c in GT_CRITERIA]
-    prompt = judge._build_judge_prompt(
+    prompt = judge.build_judge_prompt(
         question=case["prompt"], answer=case["response"], criteria=crits,
         use_case_label=uc.label, policy_rules=RUNNER_POLICY_RULES,
         use_case_system_prompt=uc.judge_system_prompt,
@@ -203,7 +205,7 @@ def capture_payloads() -> list[dict]:
     )
     for j in SAMPLE_JUDGES:
         with mock_litellm(lambda b: '{"scores": {}}') as cap:
-            asyncio.run(judge._call_judge(prompt, j, uc.judge_system_prompt))
+            asyncio.run(judge.call_judge_score(prompt, j, uc.judge_system_prompt))
         out.append(_record(
             f"score_runner/all5/{j}", "score", j,
             {"case_id": case["id"], "criteria": GT_CRITERIA, "use_case": uc.id,
@@ -214,19 +216,19 @@ def capture_payloads() -> list[dict]:
     # 4. warmup (inline call in groundtruth.py)
     for j in SAMPLE_JUDGES:
         with mock_litellm(lambda b: "pong") as cap:
-            asyncio.run(groundtruth._warmup_model(j))
+            asyncio.run(groundtruth.warmup_model(j))
         out.append(_record(f"warmup/{j}", "warmup", j, {}, None, _one(cap), base, key))
 
     return out
 
 
 def replay_checklist(raw: str, judge_model: str, expected_qids: list[str]):
-    """Run _call_judge_checklist on a stored raw response (no retry, so a response
+    """Run call_judge_checklist on a stored raw response (no retry, so a response
     with no JSON ends as json_error exactly like the last stored attempt)."""
     from services import groundtruth
 
     with mock_litellm(lambda b: raw):
-        return asyncio.run(groundtruth._call_judge_checklist(
+        return asyncio.run(groundtruth.call_judge_checklist(
             "golden", judge_model, expected_qids=expected_qids, max_retries=0
         ))
 

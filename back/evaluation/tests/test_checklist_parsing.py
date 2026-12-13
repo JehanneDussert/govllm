@@ -12,7 +12,7 @@ from services.groundtruth import (
     STATUS_EMPTY,
     STATUS_OK,
     STATUS_PARSE_ERROR,
-    _extract_checklist_json,
+    extract_checklist_json,
     normalize_bool,
     parse_checklist_answers,
 )
@@ -65,7 +65,7 @@ def test_positional_list():
 def test_top_level_keys_without_answers_wrapper():
     # Observed with LFM2.5-1.2B-Thinking: {"q4": true, "q3": true, ...}
     raw = '\n\n{\n  "q4": true,\n  "q3": true,\n  "q2": true,\n  "q1": false\n}\n\nSummary.'
-    answers, status, fallback = parse_checklist_answers(_extract_checklist_json(raw), QIDS)
+    answers, status, fallback = parse_checklist_answers(extract_checklist_json(raw), QIDS)
     assert status == STATUS_OK and fallback == "top_level_keys"
     assert answers == {"q1": False, "q2": True, "q3": True, "q4": True}
 

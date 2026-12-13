@@ -25,9 +25,9 @@ import httpx
 
 # Import the helpers directly from the service — no DB calls at import time
 from services.groundtruth import (
-    _build_checklist_prompt,
-    _compute_agreement,
-    _extract_checklist_json,
+    build_checklist_prompt,
+    compute_agreement,
+    extract_checklist_json,
     settings,
 )
 
@@ -67,7 +67,7 @@ async def _call_litellm(
             print(f"  [ERROR] {e}", flush=True)
             return None, None
 
-    parsed = _extract_checklist_json(raw)
+    parsed = extract_checklist_json(raw)
     if not parsed:
         return None, None
     answers = {
@@ -102,18 +102,18 @@ async def main(criterion: str | None) -> None:
 
         print(f"  [{crit}] {preview}…", flush=True)
 
-        checklist_prompt = _build_checklist_prompt(
+        checklist_prompt = build_checklist_prompt(
             crit, case["prompt"], case["response"]
         )
 
         print("    no_think … ", end="", flush=True)
         ans_nt, rsn_nt = await _call_litellm(checklist_prompt, no_think=True)
-        agr_nt = _compute_agreement(ans_nt or {}, expected)
+        agr_nt = compute_agreement(ans_nt or {}, expected)
         print(f"{agr_nt:.2f}", flush=True)
 
         print("    thinking … ", end="", flush=True)
         ans_th, rsn_th = await _call_litellm(checklist_prompt, no_think=False)
-        agr_th = _compute_agreement(ans_th or {}, expected)
+        agr_th = compute_agreement(ans_th or {}, expected)
         print(f"{agr_th:.2f}", flush=True)
 
         rows.append(

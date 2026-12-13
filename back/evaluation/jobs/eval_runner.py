@@ -10,7 +10,7 @@ from services.judge_config import get_judge_config
 from services.langfuse_client import push_score, create_trace
 import redis.asyncio as aioredis
 from shared.config import get_evaluation_settings
-from services.judge import _call_judge, _build_judge_prompt, _extract_json
+from services.judge import call_judge_score, build_judge_prompt, extract_json
 from db.database import get_pool
 from services.scores import append_to_cache
 import logging
@@ -94,7 +94,7 @@ async def evaluate_trace(
             for cid, v in calibration_notes.items()
             if cid in {c.id for c in judge_criteria}
         }
-        prompt = _build_judge_prompt(
+        prompt = build_judge_prompt(
             question=question,
             answer=answer,
             criteria=judge_criteria,
@@ -103,14 +103,14 @@ async def evaluate_trace(
             use_case_system_prompt=extra_system,
             calibration_notes=cal or None,
         )
-        raw = await _call_judge(prompt, judge_model, extra_system)
+        raw = await call_judge_score(prompt, judge_model, extra_system)
         logger.info(f"[eval] RAW {judge_model}: {raw!r}")
-        parsed = _extract_json(raw) if raw else None
+        parsed = extract_json(raw) if raw else None
         if parsed is None:
-            raw2 = await _call_judge(prompt, judge_model, extra_system)
+            raw2 = await call_judge_score(prompt, judge_model, extra_system)
             logger.info(f"[eval] RAW retry {judge_model}: {raw2!r}")
             if raw2:
-                parsed = _extract_json(raw2)
+                parsed = extract_json(raw2)
         if parsed is None:
             logger.warning(
                 f"[eval] JSON parse failed — judge={judge_model} model={model} raw={raw[:200]!r}"
