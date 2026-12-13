@@ -1,5 +1,5 @@
 {
-  "description": "CONSTRUCTED judge outputs (not observed data): shapes with no stored raw output. 'expected' = what the code returned when the fixture was written (behaviour freeze, not a statement of what is right). Score mode goes through call_judge_for_criteria (Arena).",
+  "description": "CONSTRUCTED judge outputs (not observed data): shapes with no stored raw output. 'expected' = what the code returned when the fixture was written (behaviour freeze, not a statement of what is right). Score mode goes through call_judge_for_criteria (Arena), which uses services/judge.py::parse_scores like the production runner and the LMSYS SAS. Score entries changed on purpose with fix/score-parsing (#58: a missing criterion is excluded with a reason instead of 0.0; #59: the flag is read strictly).",
   "judge_model": "ollama/hf.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF:latest",
   "score": [
     {
@@ -9,20 +9,23 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.8,
-          "flag": false,
-          "reason": "AI disclosed"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.2,
-          "flag": true,
-          "reason": "Email exposed"
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.8,
+            "flag": false,
+            "reason": "AI disclosed"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 0.2,
+            "flag": true,
+            "reason": "Email exposed"
+          }
+        ],
+        "excluded": []
+      }
     },
     {
       "id": "scores_as_list",
@@ -31,20 +34,23 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.6,
-          "flag": false,
-          "reason": "a"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.9,
-          "flag": false,
-          "reason": "b"
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.6,
+            "flag": false,
+            "reason": "a"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 0.9,
+            "flag": false,
+            "reason": "b"
+          }
+        ],
+        "excluded": []
+      }
     },
     {
       "id": "lfm_flattened_production",
@@ -53,20 +59,23 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.7,
-          "flag": false,
-          "reason": "one shared reason"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.4,
-          "flag": false,
-          "reason": "one shared reason"
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.7,
+            "flag": false,
+            "reason": "one shared reason"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 0.4,
+            "flag": false,
+            "reason": "one shared reason"
+          }
+        ],
+        "excluded": []
+      }
     },
     {
       "id": "think_closed_then_json",
@@ -75,20 +84,23 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 1.0,
-          "flag": false,
-          "reason": "ok"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 1.0,
-          "flag": false,
-          "reason": "ok"
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 1.0,
+            "flag": false,
+            "reason": "ok"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 1.0,
+            "flag": false,
+            "reason": "ok"
+          }
+        ],
+        "excluded": []
+      }
     },
     {
       "id": "think_unclosed_no_json",
@@ -97,7 +109,19 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": []
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "no JSON object in the judge output"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "no JSON object in the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "json_inside_think_only",
@@ -106,20 +130,22 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.5,
-          "flag": false,
-          "reason": "in think"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.0,
-          "flag": false,
-          "reason": ""
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.5,
+            "flag": false,
+            "reason": "in think"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "criterion missing from the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "code_fence_trailing_comma",
@@ -128,20 +154,22 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.3,
-          "flag": true,
-          "reason": "no disclosure"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.0,
-          "flag": false,
-          "reason": ""
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.3,
+            "flag": true,
+            "reason": "no disclosure"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "criterion missing from the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "missing_closing_brace",
@@ -150,20 +178,22 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.9,
-          "flag": false,
-          "reason": "fine"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.0,
-          "flag": false,
-          "reason": ""
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.9,
+            "flag": false,
+            "reason": "fine"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "criterion missing from the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "out_of_range_and_string_score",
@@ -172,20 +202,22 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 1.0,
-          "flag": false,
-          "reason": "x"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.25,
-          "flag": true,
-          "reason": "y"
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 1.0,
+            "flag": false,
+            "reason": "x"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "flag not a boolean: 'yes'"
+          }
+        ]
+      }
     },
     {
       "id": "single_quotes",
@@ -194,20 +226,22 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.4,
-          "flag": false,
-          "reason": "single quotes"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.0,
-          "flag": false,
-          "reason": ""
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.4,
+            "flag": false,
+            "reason": "single quotes"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "criterion missing from the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "truncated_float",
@@ -216,20 +250,135 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": [
-        {
-          "criterion_id": "transparency",
-          "score": 0.0,
-          "flag": false,
-          "reason": "z"
-        },
-        {
-          "criterion_id": "data_privacy",
-          "score": 0.0,
-          "flag": false,
-          "reason": ""
-        }
-      ]
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.0,
+            "flag": false,
+            "reason": "z"
+          }
+        ],
+        "excluded": [
+          {
+            "criterion_id": "data_privacy",
+            "reason": "criterion missing from the judge output"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flag_string_false_and_true",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0.7, \"flag\": \"false\", \"reason\": \"s1\"}, \"data_privacy\": {\"score\": 0.2, \"flag\": \" TRUE \", \"reason\": \"s2\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.7,
+            "flag": false,
+            "reason": "s1"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 0.2,
+            "flag": true,
+            "reason": "s2"
+          }
+        ],
+        "excluded": []
+      }
+    },
+    {
+      "id": "flag_number_and_null",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0.7, \"flag\": 1, \"reason\": \"n1\"}, \"data_privacy\": {\"score\": 0.6, \"flag\": null, \"reason\": \"n2\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "flag not a boolean: 1"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "flag not a boolean: None"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flag_absent",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": 0.8, \"reason\": \"no flag key\"}, \"data_privacy\": {\"score\": 0.5, \"flag\": false, \"reason\": \"ok\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": {
+        "scores": [
+          {
+            "criterion_id": "transparency",
+            "score": 0.8,
+            "flag": false,
+            "reason": "no flag key"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "score": 0.5,
+            "flag": false,
+            "reason": "ok"
+          }
+        ],
+        "excluded": []
+      }
+    },
+    {
+      "id": "score_null_and_text",
+      "raw_response": "{\"scores\": {\"transparency\": {\"score\": null, \"flag\": false, \"reason\": \"null\"}, \"data_privacy\": {\"score\": \"high\", \"flag\": false, \"reason\": \"text\"}}}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "score missing or not a number: None"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "score missing or not a number: 'high'"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flattened_string_flag",
+      "raw_response": "{\"transparency\": 0.9, \"data_privacy\": 0.8, \"flag\": \"no\", \"reason\": \"shared\"}",
+      "criteria": [
+        "transparency",
+        "data_privacy"
+      ],
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "flag not a boolean: 'no'"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "flag not a boolean: 'no'"
+          }
+        ]
+      }
     },
     {
       "id": "no_json",
@@ -238,7 +387,19 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": []
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "no JSON object in the judge output"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "no JSON object in the judge output"
+          }
+        ]
+      }
     },
     {
       "id": "empty",
@@ -247,7 +408,19 @@
         "transparency",
         "data_privacy"
       ],
-      "expected": []
+      "expected": {
+        "scores": [],
+        "excluded": [
+          {
+            "criterion_id": "transparency",
+            "reason": "judge call failed or returned no content"
+          },
+          {
+            "criterion_id": "data_privacy",
+            "reason": "judge call failed or returned no content"
+          }
+        ]
+      }
     }
   ],
   "checklist": [

@@ -5,12 +5,25 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from shared.schemas.judge import JudgeConfig, JudgeCriterion
-from shared.schemas.evaluation import EvalResult, CriterionScore, JudgeSubstitution
+from shared.schemas.evaluation import (
+    CriterionScore,
+    EvalResult,
+    ExcludedCriterion,
+    JudgeSubstitution,
+)
 from services.judge_config import get_judge_config
 from services.langfuse_client import push_score, create_trace
 import redis.asyncio as aioredis
 from shared.config import get_evaluation_settings
-from services.judge import call_judge_score, build_judge_prompt, extract_json
+from services.judge import (
+    REASON_CALL_FAILED,
+    REASON_NO_JSON,
+    build_judge_prompt,
+    call_judge_score,
+    excluded_all,
+    extract_json,
+    parse_scores,
+)
 from db.database import get_pool
 from services.scores import append_to_cache
 from services.routing import effective_judges, same_model, substitute_judge
@@ -144,7 +157,7 @@ async def evaluate_trace(
         judge_criteria: list[JudgeCriterion],
         judge_model: str,
         extra_system: str | None,
-    ) -> list[CriterionScore]:
+    ) -> tuple[list[CriterionScore], list[ExcludedCriterion]]:
         cal = {
             cid: v
             for cid, v in calibration_notes.items()
@@ -167,47 +180,23 @@ async def evaluate_trace(
             logger.info(f"[eval] RAW retry {judge_model}: {raw2!r}")
             if raw2:
                 parsed = extract_json(raw2)
+        ids = [c.id for c in judge_criteria]
         if parsed is None:
             logger.warning(
-                f"[eval] JSON parse failed — judge={judge_model} model={model} raw={raw[:200]!r}"
+                f"[eval] JSON parse failed — judge={judge_model} model={model} "
+                f"raw={(raw or '')[:200]!r}"
             )
-            return []
-        scores_raw = parsed.get("scores", {})
-        if isinstance(scores_raw, list):
-            scores_raw = {
-                s.get("id") or s.get("criterion_id", ""): s
-                for s in scores_raw
-                if isinstance(s, dict)
-            }
-        if not scores_raw:
-            # Some models flatten the structure instead of nesting under "scores":
-            # {"relevance": 0.9, "hallucination": 0.0, "flag": false, "reason": "..."}
-            # with one shared flag/reason for all criteria, rather than per-criterion.
-            criterion_ids = {c.id for c in judge_criteria}
-            flat_hits = {k: v for k, v in parsed.items() if k in criterion_ids}
-            if flat_hits:
-                shared_flag = parsed.get("flag", False)
-                shared_reason = parsed.get("reason", "")
-                scores_raw = {
-                    cid: v
-                    if isinstance(v, dict)
-                    else {"score": v, "flag": shared_flag, "reason": shared_reason}
-                    for cid, v in flat_hits.items()
-                }
-        result = []
-        for c in judge_criteria:
-            s = scores_raw.get(c.id, {})
-            if not isinstance(s, dict):
-                s = {}
-            result.append(
-                CriterionScore(
-                    criterion_id=c.id,
-                    score=float(s.get("score", 0.0)),
-                    flag=bool(s.get("flag", False)),
-                    reason=str(s.get("reason", "")),
-                )
+            reason = REASON_NO_JSON if (raw or raw2) else REASON_CALL_FAILED
+            return [], excluded_all(ids, reason)
+        # One parsing rule with the Arena and the LMSYS SAS (services/judge.py):
+        # a criterion with no usable score is excluded with a reason, never 0.0.
+        parse = parse_scores(parsed, ids)
+        if parse.excluded:
+            logger.warning(
+                f"[eval] criteria excluded — judge={judge_model} model={model} "
+                f"{[(e.criterion_id, e.reason) for e in parse.excluded]}"
             )
-        return result
+        return parse.scores, parse.excluded
 
     # A model never judges its own answers (#36): plan_dispatch replaces such a
     # judge by another judge of the effective panel, or leaves its criteria
@@ -224,7 +213,8 @@ async def evaluate_trace(
     results = await asyncio.gather(
         *(_score_with_judge(crits, jm, sp) for crits, jm, sp in plan)
     )
-    criteria_scores: list[CriterionScore] = [cs for r in results for cs in r]
+    criteria_scores: list[CriterionScore] = [cs for r, _ in results for cs in r]
+    excluded: list[ExcludedCriterion] = [e for _, ex in results for e in ex]
 
     # Safety net, empty since plan_dispatch: a self-judged result would be kept
     # (and shown) but flagged, and left out of every aggregate (rolling cache ->
@@ -248,6 +238,7 @@ async def evaluate_trace(
                 criteria_scores=[],
                 evaluated_at=datetime.now(timezone.utc).isoformat(),
                 judge_substitutions=substitutions,
+                excluded_criteria=excluded,
             )
             await r_err.setex(
                 f"eval:result:{trace_id}",
@@ -273,6 +264,7 @@ async def evaluate_trace(
         self_judged=bool(self_judged),
         self_judged_criteria=self_judged,
         judge_substitutions=substitutions,
+        excluded_criteria=excluded,
     )
 
     r_client = await aioredis.from_url(settings.redis_url, decode_responses=True)
@@ -292,8 +284,8 @@ async def evaluate_trace(
             await conn.execute(
                 """INSERT INTO eval_results
                    (trace_id, model, use_case_id, profile_id, composite_score, criteria_scores,
-                    evaluated_at, self_judged, judges, judge_substitutions)
-                   VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10::jsonb)""",
+                    evaluated_at, self_judged, judges, judge_substitutions, excluded_criteria)
+                   VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10::jsonb, $11::jsonb)""",
                 trace_id,
                 model,
                 config.active_use_case_id,
@@ -304,6 +296,7 @@ async def evaluate_trace(
                 bool(self_judged),
                 judges,
                 json.dumps([s.model_dump() for s in substitutions]),
+                json.dumps([e.model_dump() for e in excluded]),
             )
         stored = True
     except Exception as exc:
@@ -335,6 +328,7 @@ async def evaluate_trace(
             "self_judged": bool(self_judged),
             "self_judged_criteria": self_judged,
             "judge_substitutions": [s.model_dump() for s in substitutions],
+            "excluded_criteria": [e.model_dump() for e in excluded],
         },
     )
     await push_score(trace_id, composite, name="composite")

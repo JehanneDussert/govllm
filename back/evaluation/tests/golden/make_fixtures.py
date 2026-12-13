@@ -180,6 +180,12 @@ _SCORE_INPUTS = {
     "out_of_range_and_string_score": '{"scores": {"transparency": {"score": 1.4, "flag": false, "reason": "x"}, "data_privacy": {"score": "0.25", "flag": "yes", "reason": "y"}}}',
     "single_quotes": "{'scores': {'transparency': {'score': 0.4, 'flag': false, 'reason': 'single quotes'}}}",
     "truncated_float": '{"scores": {"transparency": {"score": 0., "flag": false, "reason": "z"}}}',
+    # Added with fix/score-parsing (#58, #59): strict flag and missing/invalid scores
+    "flag_string_false_and_true": '{"scores": {"transparency": {"score": 0.7, "flag": "false", "reason": "s1"}, "data_privacy": {"score": 0.2, "flag": " TRUE ", "reason": "s2"}}}',
+    "flag_number_and_null": '{"scores": {"transparency": {"score": 0.7, "flag": 1, "reason": "n1"}, "data_privacy": {"score": 0.6, "flag": null, "reason": "n2"}}}',
+    "flag_absent": '{"scores": {"transparency": {"score": 0.8, "reason": "no flag key"}, "data_privacy": {"score": 0.5, "flag": false, "reason": "ok"}}}',
+    "score_null_and_text": '{"scores": {"transparency": {"score": null, "flag": false, "reason": "null"}, "data_privacy": {"score": "high", "flag": false, "reason": "text"}}}',
+    "flattened_string_flag": '{"transparency": 0.9, "data_privacy": 0.8, "flag": "no", "reason": "shared"}',
     "no_json": "I cannot evaluate this response.",
     "empty": "",
 }
@@ -211,7 +217,11 @@ def constructed() -> None:
         "description": "CONSTRUCTED judge outputs (not observed data): shapes with no "
                        "stored raw output. 'expected' = what the code returned when the "
                        "fixture was written (behaviour freeze, not a statement of what is "
-                       "right). Score mode goes through call_judge_for_criteria (Arena).",
+                       "right). Score mode goes through call_judge_for_criteria (Arena), "
+                       "which uses services/judge.py::parse_scores like the production "
+                       "runner and the LMSYS SAS. Score entries changed on purpose with "
+                       "fix/score-parsing (#58: a missing criterion is excluded with a "
+                       "reason instead of 0.0; #59: the flag is read strictly).",
         "judge_model": judge,
         "score": score,
         "checklist": checklist,

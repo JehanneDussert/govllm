@@ -6,7 +6,7 @@ from datetime import datetime
 from uuid import UUID
 from pydantic import BaseModel
 
-from shared.schemas.evaluation import JudgeSubstitution
+from shared.schemas.evaluation import ExcludedCriterion, JudgeSubstitution
 
 
 # ── Input ─────────────────────────────────────────────────────
@@ -46,6 +46,8 @@ class ArenaJudge(BaseModel):
     global_score: float | None
     latency_ms: int | None
     scores: list[ArenaCriterionScore] = []
+    # Criteria the judge gave no usable score for (#58, #59); not persisted
+    excluded_criteria: list[ExcludedCriterion] = []
 
 
 class ArenaSession(BaseModel):

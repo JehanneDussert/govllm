@@ -11,6 +11,16 @@ class CriterionScore(BaseModel):
     reason: str = ""
 
 
+class ExcludedCriterion(BaseModel):
+    """A criterion the judge's output gave no usable score for (#58, #59).
+
+    Excluded from the result (and from composite and aggregates), never scored 0.0.
+    """
+
+    criterion_id: str
+    reason: str
+
+
 class JudgeSubstitution(BaseModel):
     """A judge replaced because it generated the answer it was to judge.
 
@@ -40,3 +50,5 @@ class EvalResult(BaseModel):
     self_judged_criteria: list[str] = []
     # Judges replaced (or refused) because they generated the answer (#36).
     judge_substitutions: list[JudgeSubstitution] = []
+    # Criteria with no usable score in the judge's output (#58, #59).
+    excluded_criteria: list[ExcludedCriterion] = []

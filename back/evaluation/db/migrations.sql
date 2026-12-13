@@ -144,6 +144,10 @@ ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judges TEXT[];
 -- generated the answer they were to judge (#36, jobs/eval_runner.py::plan_dispatch).
 -- NULL = row written before this column.
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judge_substitutions JSONB;
+-- excluded_criteria: criteria the judge output gave no usable score for (missing,
+-- not a number, flag not a boolean), with the reason (#58, #59; services/judge.py::
+-- parse_scores). They are not in criteria_scores. NULL = row written before this column.
+ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS excluded_criteria JSONB;
 
 CREATE INDEX IF NOT EXISTS idx_eval_results_trace   ON eval_results(trace_id);
 CREATE INDEX IF NOT EXISTS idx_eval_results_model   ON eval_results(model, use_case_id);

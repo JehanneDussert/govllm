@@ -13,7 +13,12 @@ from db.models import (
     SasLmsysResult,
 )
 from services.judge_config import get_judge_config
-from services.judge import call_judge_score, build_judge_prompt, extract_json
+from services.judge import (
+    build_judge_prompt,
+    call_judge_score,
+    extract_json,
+    parse_scores,
+)
 from services.routing import effective_judges, substitute_judge
 from services.scores import recent_scores
 from shared.schemas.evaluation import JudgeSubstitution
@@ -379,22 +384,12 @@ async def run_sas_lmsys(
         if not parsed:
             continue
 
-        scores_raw = parsed.get("scores", {})
-        if isinstance(scores_raw, list):
-            scores_raw = {
-                s.get("id") or s.get("criterion_id", ""): s
-                for s in scores_raw
-                if isinstance(s, dict)
-            }
-
+        # Same parsing rule as the runner and the Arena: criteria without a
+        # usable score are excluded (#58), never counted as 0.0.
         prompt_scores = []
-        for c in active_criteria:
-            s = scores_raw.get(c.id, {})
-            if not isinstance(s, dict):
-                continue
-            score = float(s.get("score", 0.0))
-            prompt_scores.append(score)
-            criteria_sums[c.id].append(score)
+        for cs in parse_scores(parsed, [c.id for c in active_criteria]).scores:
+            prompt_scores.append(cs.score)
+            criteria_sums[cs.criterion_id].append(cs.score)
 
         if prompt_scores:
             all_scores.append(sum(prompt_scores) / len(prompt_scores))

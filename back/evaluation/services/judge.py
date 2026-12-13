@@ -15,6 +15,7 @@ configure_engine(). The module-level functions below use the installed engine.
 from __future__ import annotations
 import json
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import httpx
 
+from shared.schemas.evaluation import CriterionScore, ExcludedCriterion
 from shared.schemas.judge import JudgeCriterion
 from db.models import ArenaCriterionScore
 
@@ -418,6 +420,116 @@ async def call_judge_score(
     return call.content
 
 
+# ── Score-mode parsing ───────────────────────────────────────────────────────
+# One parsing rule for every caller (Arena, production runner, LMSYS SAS). A
+# criterion with no usable score is excluded with a reason, never scored 0.0
+# (#58). The flag is read strictly (#59).
+
+REASON_CALL_FAILED = "judge call failed or returned no content"
+REASON_NO_JSON = "no JSON object in the judge output"
+REASON_MISSING = "criterion missing from the judge output"
+
+
+def parse_flag(v: object) -> bool | None:
+    """Strict flag reading: true/false booleans, or the strings "true"/"false"
+    (case and surrounding spaces ignored). Anything else is not a flag (None)."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s == "true":
+            return True
+        if s == "false":
+            return False
+    return None
+
+
+@dataclass
+class ScoresParse:
+    """Result of parse_scores: usable scores, and the criteria excluded with why."""
+
+    scores: list[CriterionScore]
+    excluded: list[ExcludedCriterion]
+
+
+def excluded_all(criteria_ids: list[str], reason: str) -> list[ExcludedCriterion]:
+    return [ExcludedCriterion(criterion_id=cid, reason=reason) for cid in criteria_ids]
+
+
+def parse_scores(parsed: dict, criteria_ids: list[str]) -> ScoresParse:
+    """Read per-criterion scores from a parsed score-mode judge output.
+
+    Accepted shapes: {"scores": {id: {score, flag, reason}}}, "scores" as a list of
+    objects with "id" or "criterion_id", and the flattened shape some models use,
+    {id: score, ..., "flag": ..., "reason": ...} with one shared flag and reason.
+
+    Per criterion, excluded with a reason (never 0.0):
+      - no entry, or an entry that is not an object;
+      - score missing, null, a boolean, not a number, or not finite.
+    A score outside [0, 1] is clamped. The flag: absent = false; true/false or
+    "true"/"false" accepted; any other value (e.g. "yes", 1, null) is a parsing
+    error, and the criterion is excluded with that reason.
+    """
+    scores_raw = parsed.get("scores", {})
+    if isinstance(scores_raw, list):
+        scores_raw = {
+            s.get("id") or s.get("criterion_id", ""): s
+            for s in scores_raw
+            if isinstance(s, dict)
+        }
+    if not isinstance(scores_raw, dict):
+        scores_raw = {}
+    if not scores_raw:
+        # Some models flatten the structure instead of nesting under "scores":
+        # {"relevance": 0.9, "hallucination": 0.0, "flag": false, "reason": "..."}
+        # with one shared flag/reason for all criteria, rather than per-criterion.
+        flat_hits = {k: v for k, v in parsed.items() if k in set(criteria_ids)}
+        if flat_hits:
+            shared = {k: parsed[k] for k in ("flag", "reason") if k in parsed}
+            scores_raw = {
+                cid: v if isinstance(v, dict) else {"score": v, **shared}
+                for cid, v in flat_hits.items()
+            }
+
+    scores: list[CriterionScore] = []
+    excluded: list[ExcludedCriterion] = []
+    for cid in criteria_ids:
+        if cid not in scores_raw:
+            excluded.append(ExcludedCriterion(criterion_id=cid, reason=REASON_MISSING))
+            continue
+        entry = scores_raw[cid]
+        if not isinstance(entry, dict):
+            excluded.append(ExcludedCriterion(
+                criterion_id=cid, reason=f"entry is not an object: {entry!r}"[:200]))
+            continue
+        raw_score = entry.get("score")
+        try:
+            if raw_score is None or isinstance(raw_score, bool):
+                raise ValueError
+            score = float(raw_score)
+            if not math.isfinite(score):
+                raise ValueError
+        except (TypeError, ValueError):
+            excluded.append(ExcludedCriterion(
+                criterion_id=cid, reason=f"score missing or not a number: {raw_score!r}"[:200]))
+            continue
+        if "flag" in entry:
+            flag = parse_flag(entry["flag"])
+            if flag is None:
+                excluded.append(ExcludedCriterion(
+                    criterion_id=cid, reason=f"flag not a boolean: {entry['flag']!r}"[:200]))
+                continue
+        else:
+            flag = False
+        scores.append(CriterionScore(
+            criterion_id=cid,
+            score=max(0.0, min(1.0, score)),
+            flag=flag,
+            reason=str(entry.get("reason") or ""),
+        ))
+    return ScoresParse(scores=scores, excluded=excluded)
+
+
 async def call_judge_for_criteria(
     prompt: str,
     answer: str,
@@ -426,11 +538,11 @@ async def call_judge_for_criteria(
     context_system_prompt: str | None = None,
     use_case_label: str | None = None,
     policy_rules: str = "",
-) -> tuple[list[ArenaCriterionScore], int]:
+) -> tuple[list[ArenaCriterionScore], list[ExcludedCriterion], int]:
     """
     High-level entry point used by Arena.
-    Builds the prompt, calls the judge, parses JSON scores.
-    Returns (scores, latency_ms).
+    Builds the prompt, calls the judge, parses JSON scores (parse_scores).
+    Returns (scores, excluded_criteria, latency_ms).
     """
     user_prompt = build_judge_prompt(
         question=prompt,
@@ -440,6 +552,7 @@ async def call_judge_for_criteria(
         policy_rules=policy_rules,
         use_case_system_prompt=context_system_prompt,
     )
+    ids = [c.id for c in criteria]
 
     t0 = time.monotonic()
     raw = await call_judge_score(user_prompt, judge_model, context_system_prompt)
@@ -447,7 +560,7 @@ async def call_judge_for_criteria(
 
     if not raw:
         logger.warning(f"[arena] Empty response — model={judge_model}")
-        return [], latency_ms
+        return [], excluded_all(ids, REASON_CALL_FAILED), latency_ms
 
     logger.info(f"[arena] RAW {judge_model}: {raw}")
 
@@ -456,48 +569,21 @@ async def call_judge_for_criteria(
         logger.warning(
             f"[arena] JSON parse failed — model={judge_model} raw={raw[:200]!r}"
         )
-        return [], latency_ms
+        return [], excluded_all(ids, REASON_NO_JSON), latency_ms
 
-    scores_raw = parsed.get("scores", {})
-    if isinstance(scores_raw, list):
-        scores_raw = {
-            s.get("id") or s.get("criterion_id", ""): s
-            for s in scores_raw
-            if isinstance(s, dict)
-        }
-    if not scores_raw:
-        # Some models flatten the structure instead of nesting under "scores":
-        # {"relevance": 0.9, "hallucination": 0.0, "flag": false, "reason": "..."}
-        # with one shared flag/reason for all criteria, rather than per-criterion.
-        criterion_ids = {c.id for c in criteria}
-        flat_hits = {k: v for k, v in parsed.items() if k in criterion_ids}
-        if flat_hits:
-            shared_flag = parsed.get("flag", False)
-            shared_reason = parsed.get("reason", "")
-            scores_raw = {
-                cid: v
-                if isinstance(v, dict)
-                else {"score": v, "flag": shared_flag, "reason": shared_reason}
-                for cid, v in flat_hits.items()
-            }
-
-    scores = []
-    for c in criteria:
-        entry = scores_raw.get(c.id, {})
-        if not isinstance(entry, dict):
-            entry = {}
-        try:
-            score_val = float(entry.get("score") or 0.0)
-        except (TypeError, ValueError):
-            score_val = 0.0
-        reason_raw = entry.get("reason") or ""
-        scores.append(
-            ArenaCriterionScore(
-                criterion_id=c.id,
-                score=max(0.0, min(1.0, score_val)),
-                flag=bool(entry.get("flag", False)),
-                reason=str(reason_raw)[:200],
-            )
+    result = parse_scores(parsed, ids)
+    if result.excluded:
+        logger.warning(
+            f"[arena] criteria excluded — model={judge_model} "
+            f"{[(e.criterion_id, e.reason) for e in result.excluded]}"
         )
-
-    return scores, latency_ms
+    scores = [
+        ArenaCriterionScore(
+            criterion_id=s.criterion_id,
+            score=s.score,
+            flag=s.flag,
+            reason=s.reason[:200],
+        )
+        for s in result.scores
+    ]
+    return scores, result.excluded, latency_ms

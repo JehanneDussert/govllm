@@ -240,14 +240,18 @@ def replay_checklist(raw: str, judge_model: str, expected_qids: list[str]):
         ))
 
 
-def replay_score(raw: str, judge_model: str, criteria_ids: list[str]) -> list[dict]:
-    """Run the Arena score path (call_judge_for_criteria) on a raw response."""
+def replay_score(raw: str, judge_model: str, criteria_ids: list[str]) -> dict:
+    """Run the Arena score path (call_judge_for_criteria) on a raw response.
+
+    Returns {"scores": [...], "excluded": [...]} (excluded criteria with their
+    reason, since fix/score-parsing: #58, #59)."""
     from services import judge
     from services.judge_config import ALL_CRITERIA
 
     by_id = {c.id: c for c in ALL_CRITERIA}
     with mock_litellm(lambda b: raw):
-        scores, _ = asyncio.run(judge.call_judge_for_criteria(
+        scores, excluded, _ = asyncio.run(judge.call_judge_for_criteria(
             "golden question", "golden answer", [by_id[c] for c in criteria_ids], judge_model
         ))
-    return [s.model_dump() for s in scores]
+    return {"scores": [s.model_dump() for s in scores],
+            "excluded": [e.model_dump() for e in excluded]}
