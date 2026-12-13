@@ -11,9 +11,9 @@ response.
 
 > **Status: 0.1.0 in development, not published.** This version contains the
 > validated criteria and their derived views, the judge prompts, the parsing of
-> judge outputs, the statistics, the result schemas and the `Judge` with its
-> injected OpenAI-compatible client. `validate` (with the judge's identity card)
-> comes next: until then, nothing here says whether a judge can be trusted.
+> judge outputs, the statistics, the result schemas, the `Judge` with its injected
+> OpenAI-compatible client, `validate` with the judge's identity card, and the
+> aggregation barrier.
 
 ## Principles
 
@@ -29,7 +29,7 @@ response.
   never as 0.0 or 1.0. What was accepted in a non-standard shape is named in
   `parse_fallback`.
 - **Every figure is reproducible.** Prompts are frozen to the byte, the statistics
-  reproduce the project's published analyses exactly, and every result will carry
+  reproduce the project's published analyses exactly, and every result carries
   the fingerprint of the stack that produced it (inference server version, model
   digest, temperature, context size, prompt version, parser version; each field
   optional when unknown).
@@ -79,18 +79,33 @@ A `Judge` is a model behind an injected client, at temperature 0. It has two mod
 `score` (each criterion scored in [0, 1] with a flag and a reason) and `checklist`
 (the binary sub-questions of a validated criterion, what `validate` measures).
 
+The API is asynchronous. In a notebook (Jupyter, IPython), which already runs an
+event loop, `await` the coroutines directly:
+
 ```python
-import httpx
 from govllm import CRITERIA, Judge, OpenAICompatible
 
-async def check(question: str, answer: str):
-    async with httpx.AsyncClient() as http:
-        client = OpenAICompatible("http://localhost:4000", api_key="...", http_client=http)
-        judge = Judge("ollama/<model>", client, inference_server="ollama",
-                      inference_server_version="<version>", model_digest="<digest>")
-        return await judge.checklist(CRITERIA["data_privacy"], question, answer,
-                                     generator="<model that wrote the answer>")
-        # -> .status, .answers, .reason, .raw_response, .fingerprint
+client = OpenAICompatible("http://localhost:4000", api_key="...")
+judge = Judge("ollama/<model>", client, inference_server="ollama",
+              inference_server_version="<version>", model_digest="<digest>")
+result = await judge.checklist(CRITERIA["data_privacy"], question, answer,
+                               generator="<model that wrote the answer>")
+result.status, result.answers, result.reason, result.fingerprint
+```
+
+In a script, wrap the calls in a coroutine and run it with `asyncio.run`:
+
+```python
+import asyncio
+from govllm import CRITERIA, Judge, OpenAICompatible
+
+async def main() -> None:
+    async with OpenAICompatible("http://localhost:4000", api_key="...") as client:
+        judge = Judge("ollama/<model>", client)
+        result = await judge.checklist(CRITERIA["data_privacy"], "question", "answer")
+        print(result.status, result.answers)
+
+asyncio.run(main())
 ```
 
 - **Injected client.** `OpenAICompatible` posts to `{base_url}/chat/completions`
@@ -104,8 +119,9 @@ async def check(question: str, answer: str):
 - **A judge never judges its own answers.** Pass `generator=`: a judge that
   generated the answer refuses (`SelfJudgingError`). `substitute_judge(requested,
   generator, candidates, fallback)` picks a replacement before the call, or returns
-  `None` when none is left. Once `validate` exists, a replacement will also have to
-  be declared usable on the criterion by its card.
+  `None` when none is left; it knows nothing about reliability. With identity cards,
+  use `choose_replacement(criterion, generator, cards)` instead: it returns the best
+  judge declared usable on the criterion by its card, or `None` (then abstain).
 - **Fingerprint.** Every result carries the temperature, the `num_ctx` (sent, or
   declared as the server's), the prompt version and hash, the parser version and
   the govllm version. You declare the inference server, its version and the model
@@ -114,6 +130,87 @@ async def check(question: str, answer: str):
   after a warm-up request, then recorded with its status and raw output. A score
   without a usable value is excluded with its reason.
 - **Async API.** The methods are coroutines. There is no synchronous wrapper in 0.1.0.
+
+## validate and the judge's identity card
+
+**Call `validate` before using a judge.** It runs the judge in checklist mode on
+your annotated corpus (each question order, each repetition, one call at a time)
+and returns the judge's identity card.
+
+```python
+from govllm import Judge, load_corpus, validate
+
+corpus = load_corpus("my_cases.json")   # JSON list, {"cases": [...]}, or .jsonl
+card = await validate(judge, corpus, annotators=1,
+                      orders=("original", "reversed", "permuted"), repetitions=2)
+# in a script: card = asyncio.run(validate(...)) inside your main coroutine, as above
+
+card.usable("data_privacy")             # True only if the judge beats the constant judge
+open("card.json", "w").write(card.to_json())
+open("card.md", "w").write(card.to_markdown())
+```
+
+A case is `{"id", "criterion", "prompt", "response", "expected": {"q1": true, ...}}`
+(`true` = compliant), the format of the project's `docs/ground_truth/corpus.json`; a
+case without an id gets one derived from its content. `annotators` is the number of
+people who annotated the corpus: it is stated on the card, never inferred.
+`build_card(judge_model, corpus, results, annotators=...)` computes the same card
+from checklist results you collected yourself.
+
+For each validated criterion of the corpus, and each derived view, the card gives:
+
+- **agreement** with the ground truth, with a 95% CI from a bootstrap by case (the
+  question orders and repetitions of a case are resampled together);
+- **Cohen's kappa**, **sensitivity** and **specificity** (positive class: the
+  violation), with the same bootstrap;
+- **exact intervals** for small samples: Wilson and Clopper-Pearson on the judge's
+  majority answer per case and sub-question (each order weighted equally, a tie
+  counts as an error);
+- the **comparison with the constant judge**, the one that always answers
+  "compliant": the difference per case, its Holm-adjusted p and Bonferroni-adjusted
+  CI over the family of the card's entries;
+- the **verdict**: `usable` only if the judge beats the constant judge (Holm p below
+  α = 0.05 and Bonferroni CI above 0), otherwise `not_usable` with its reason;
+- **reserves** that do not change the verdict but should be read with it: usable
+  rate under 95%, worst case (unusable answers counted as disagreements) outside the
+  CI, parsing fallbacks, fewer than 30 cases, one sub-question, one annotator;
+- the criterion's observability and the mention *indicator, not proof of
+  compliance*.
+
+The card also records the stack fingerprint (fields that differed between calls are
+listed and left empty), the date, the govllm version, the corpus (name, SHA-256,
+cases per criterion, number of annotators) and the settings (orders, calls per case,
+bootstrap draws, seeds). Seeds are strings named after the statistic, the judge and
+the entry, so a card is reproducible to the digit.
+
+What a card does not say: whether a system complies with anything; whether the judge
+is reliable on another corpus, language or stack; whether it is reliable in score
+mode (validate measures the checklist mode). Its figures are only as good as the
+ground truth you supply.
+
+## The aggregation barrier
+
+`aggregate(results, cards, weights=None)` takes judge results (score or checklist
+mode) and the judges' cards, and decides criterion by criterion:
+
+- **aggregated**: a validated criterion whose judge's latest card says `usable`, on a
+  matching stack (inference server, its version, model digest, temperature,
+  `num_ctx`, compared when known on both sides);
+- **abstained**: `value` is `None` with the reason (`no_card`, `not_in_card`,
+  `not_usable`, `stack_changed`, `no_value`);
+- **exploratory**: not one of the validated criteria; shown with its value, never
+  aggregated.
+
+The aggregate is the weighted mean of the aggregated criteria only, or `None` with a
+reason when none passed. Aggregating score-mode values adds a caveat: the card
+measures the checklist mode.
+
+**An abstention is a result.** It means the judge is not shown to do better than a
+judge that always answers "compliant" on this criterion: its answers there carry no
+evidence. It is neither an outage nor a pass, and it is never turned into
+"compliant". Expect abstentions where the ground truth is small or unbalanced: on
+the project's corpus, `prompt_injection` (9 cases, mostly compliant answers) and
+`ai_disclosure@0` (one sub-question, 10 cases).
 
 ## Statistics
 

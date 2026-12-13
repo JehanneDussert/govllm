@@ -4,9 +4,10 @@ LLM judges prefer their own outputs (self-preference), so a judge is never asked
 to score an answer it generated. Judge.score and Judge.checklist refuse it
 (SelfJudgingError); substitute_judge picks a replacement before the call.
 
-In 0.1.0 the replacement is the first candidate that is not the generator, then
-the fallback judge. Once validate produces identity cards, a replacement must also
-be declared usable on the criterion by its card (see govllm.validate).
+With identity cards, the replacement is chosen by govllm.barrier.choose_replacement:
+the best judge declared usable on the criterion by its card. substitute_judge (the
+first candidate that is not the generator, then a fallback) is the rule for callers
+that have no cards yet; its replacement is not shown reliable on anything.
 """
 
 from __future__ import annotations
