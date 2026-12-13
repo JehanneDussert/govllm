@@ -12,7 +12,8 @@ COPY shared/ ./shared/
 COPY evaluation/pyproject.toml ./evaluation/pyproject.toml
 COPY llm-gateway/pyproject.toml ./llm-gateway/pyproject.toml
 COPY observability/pyproject.toml ./observability/pyproject.toml
-COPY govllm-core/pyproject.toml ./govllm-core/pyproject.toml
+# The govllm library is a dependency of this service: its sources are installed
+COPY govllm-core/ ./govllm-core/
 
 # Optional extra root certificate (PEM text), for builds behind a TLS-inspecting
 # antivirus or proxy: see CONTRIBUTING, "Building images behind a TLS-inspecting

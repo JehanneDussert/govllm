@@ -214,19 +214,43 @@ class Judge:
         """
         self._refuse_self(generator)
         user = build_checklist_prompt(criterion, prompt, response, question_order)
+        return await self.checklist_with_prompt(
+            user, criterion.id, criterion.question_ids, question_order,
+            prompt_version=CHECKLIST_PROMPT_VERSION, max_retries=max_retries)
+
+    async def checklist_with_prompt(
+        self,
+        user_prompt: str,
+        criterion_id: str,
+        question_ids: Sequence[str],
+        question_order: str = "original",
+        *,
+        generator: str | None = None,
+        prompt_version: str | None = None,
+        max_retries: int = 2,
+    ) -> ChecklistResult:
+        """Checklist call on a user message built by the caller.
+
+        For checklists that are not validated criteria (e.g. an experimental
+        profile with its own sub-questions): same system prompt, request parameters,
+        retries, parsing and statuses as checklist(). `question_ids` are the
+        sub-questions a complete answer must contain. `prompt_version` goes into the
+        fingerprint (None when the caller's prompt is not versioned).
+        """
+        self._refuse_self(generator)
         messages = [
             {"role": "system", "content": CHECKLIST_SYSTEM_PROMPT},
-            {"role": "user", "content": user + self.quirks.no_think_suffix(self.model)},
+            {"role": "user", "content": user_prompt + self.quirks.no_think_suffix(self.model)},
         ]
         params = self.quirks.checklist_params(self.model)
-        fingerprint = self.fingerprint(params, messages, CHECKLIST_PROMPT_VERSION)
-        qids = list(criterion.question_ids)
+        fingerprint = self.fingerprint(params, messages, prompt_version)
+        qids = list(question_ids)
 
         def result(attempt: int, latency_ms: int, raw: str | None, status: ChecklistStatus,
                    answers: dict[str, bool] | None = None, fallback: str | None = None,
                    reason: str | None = None) -> ChecklistResult:
             return ChecklistResult(
-                judge_model=self.model, criterion_id=criterion.id,
+                judge_model=self.model, criterion_id=criterion_id,
                 question_order=question_order, answers=answers or {},
                 status=status,
                 parse_fallback=fallback, reason=reason, raw_response=raw,

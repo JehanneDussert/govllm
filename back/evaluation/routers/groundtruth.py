@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 Jehanne Dussert <https://www.linkedin.com/in/jehanne-dussert>
 # SPDX-License-Identifier: EUPL-1.2
 
+from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from services import groundtruth as gt_service
@@ -45,7 +46,7 @@ async def run_groundtruth(
     judge_models: list[str] | None = Query(
         None, description="Override judge model list"
     ),
-    question_order: str = Query(
+    question_order: Literal["original", "reversed", "permuted"] = Query(
         "original",
         description="Question presentation order: 'original', 'reversed', or 'permuted' (q2→q4→q1→q3)",
     ),

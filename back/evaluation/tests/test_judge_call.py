@@ -72,7 +72,7 @@ def test_null_content_is_not_an_error():
 
 def test_request_params_per_mode():
     lfm = "ollama/hf.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF:latest"
-    q = judge.ModelQuirks.from_file()
+    q = judge.ModelQuirks.default()
     assert q.score_params(MODEL) == {"temperature": 0.0, "max_tokens": 2048}
     assert q.checklist_params(MODEL) == {"temperature": 0.0, "max_tokens": 400}
     assert q.checklist_params("ollama/qwen3:1.7b") == {"temperature": 0.0, "think": False}

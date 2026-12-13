@@ -12,7 +12,9 @@ dependencies = [
     "asyncpg>=0.29.0",
     "deepeval>=3.8.9",
     "shared",
+    "govllm",
 ]
 
 [tool.uv.sources]
 shared = { workspace = true }
+govllm = { workspace = true }

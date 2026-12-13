@@ -40,6 +40,8 @@ services:
     volumes:
       - ../back/evaluation:/app
       - ../back/shared/src/shared:/app/shared
+      # govllm library, importable from /app (PYTHONPATH), hot-reloaded like shared
+      - ../back/govllm-core/src/govllm:/app/govllm
       - ../docs/ground_truth:/app/docs_ground_truth:ro
       - evaluation_venv:/app/.venv
     # Docker Desktop (Windows/macOS) bind mounts don't propagate file events:
