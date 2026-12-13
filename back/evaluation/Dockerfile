@@ -12,6 +12,7 @@ COPY shared/ ./shared/
 COPY evaluation/pyproject.toml ./evaluation/pyproject.toml
 COPY llm-gateway/pyproject.toml ./llm-gateway/pyproject.toml
 COPY observability/pyproject.toml ./observability/pyproject.toml
+COPY govllm-core/pyproject.toml ./govllm-core/pyproject.toml
 
 # Install runtime deps for this service (from locked versions, no dev extras)
 RUN uv sync --frozen --package evaluation --no-dev --no-install-project

@@ -15,6 +15,7 @@ members = [
     "llm-gateway",
     "observability",
     "evaluation",
+    "govllm-core",
 ]
 
 [tool.uv.sources]
