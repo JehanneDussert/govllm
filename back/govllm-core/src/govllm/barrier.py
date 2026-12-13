@@ -6,6 +6,9 @@ cards. For each criterion:
   aggregated;
 - validated, and the card of the judge that produced the value says "usable" on it,
   on a matching stack: "aggregated";
+- a score-mode value: abstained unless allow_score_mode=True, because a card
+  measures the checklist mode; when allowed, the outcome carries the reserve
+  CHECKLIST_ONLY_RESERVE;
 - otherwise: "abstained", value None with the reason. An abstention is a result
   (the judge is not shown reliable there), never a pass and never "compliant".
 
@@ -35,11 +38,15 @@ NOT_IN_CARD = "not_in_card"
 NOT_USABLE = "not_usable"
 STACK_CHANGED = "stack_changed"
 NO_VALUE = "no_value"
+SCORE_MODE_NOT_ALLOWED = (
+    "score_mode_not_allowed: the card measures the checklist mode (allow_score_mode=True "
+    "to accept score-mode values)"
+)
 EXPLORATORY = "exploratory: not a validated criterion, never aggregated"
 
-SCORE_MODE_CAVEAT = (
-    "score mode: the identity card measures the checklist mode; its verdict is applied "
-    "to score-mode values as an assumption, not a measurement"
+CHECKLIST_ONLY_RESERVE = (
+    "card measured in checklist mode: its verdict is applied to this score-mode value as "
+    "an assumption, not a measurement"
 )
 
 # Fingerprint fields that must match the card's when both are known
@@ -56,7 +63,8 @@ class CriterionOutcome(BaseModel):
     status: Literal["aggregated", "abstained", "exploratory"]
     value: float | None
     weight: float
-    reason: str | None = None
+    reason: str | None = None  # why it abstained (or why it is exploratory)
+    reserves: tuple[str, ...] = ()
 
 
 class Aggregate(BaseModel):
@@ -66,7 +74,6 @@ class Aggregate(BaseModel):
     reason: str | None  # why score is None
     outcomes: dict[str, CriterionOutcome]
     rule: str = "weighted mean of the criteria that passed the barrier"
-    caveats: tuple[str, ...] = ()
     notice: str = INDICATOR_NOTICE
 
 
@@ -106,16 +113,19 @@ def aggregate(
     results: Iterable[ScoreResult | ChecklistResult],
     cards: Iterable[JudgeCard],
     weights: Mapping[str, float] | None = None,
+    *,
+    allow_score_mode: bool = False,
 ) -> Aggregate:
     """Gate each criterion of `results` by the card of its judge, then average.
 
     `weights` is keyed by criterion id (default 1.0). One value per criterion: a
     criterion judged twice raises ValueError (panels are not part of 0.1.0).
+    Score-mode values abstain unless `allow_score_mode` is True; then each one that
+    passes carries CHECKLIST_ONLY_RESERVE.
     """
     by_model = latest_cards(cards)
     outcomes: dict[str, CriterionOutcome] = {}
     seen: set[str] = set()
-    score_mode = False
     for result in results:
         mode: Literal["score", "checklist"] = (
             "checklist" if isinstance(result, ChecklistResult) else "score")
@@ -132,7 +142,8 @@ def aggregate(
                     criterion=key, judge_model=result.judge_model, mode=mode,
                     status="exploratory", value=value, weight=weight, reason=why or EXPLORATORY)
                 continue
-            reason = _abstention(card, criterion.ref, result.fingerprint)
+            reason = (SCORE_MODE_NOT_ALLOWED if mode == "score" and not allow_score_mode
+                      else _abstention(card, criterion.ref, result.fingerprint))
             if reason is None and value is None:
                 reason = why
             if reason is not None:
@@ -140,10 +151,10 @@ def aggregate(
                     criterion=key, judge_model=result.judge_model, mode=mode,
                     status="abstained", value=None, weight=weight, reason=reason)
                 continue
-            score_mode = score_mode or mode == "score"
             outcomes[key] = CriterionOutcome(
                 criterion=key, judge_model=result.judge_model, mode=mode,
-                status="aggregated", value=value, weight=weight)
+                status="aggregated", value=value, weight=weight,
+                reserves=(CHECKLIST_ONLY_RESERVE,) if mode == "score" else ())
 
     kept = [o for o in outcomes.values() if o.status == "aggregated" and o.value is not None]
     total = sum(o.weight for o in kept)
@@ -151,8 +162,7 @@ def aggregate(
         return Aggregate(score=None, reason="no validated criterion passed the barrier",
                          outcomes=outcomes)
     score = sum(o.weight * o.value for o in kept if o.value is not None) / total
-    return Aggregate(score=round(score, 6), reason=None, outcomes=outcomes,
-                     caveats=(SCORE_MODE_CAVEAT,) if score_mode else ())
+    return Aggregate(score=round(score, 6), reason=None, outcomes=outcomes)
 
 
 def _abstention(card: JudgeCard | None, ref: str,

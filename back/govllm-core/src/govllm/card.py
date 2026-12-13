@@ -5,8 +5,9 @@ or a derived view (e.g. "ai_disclosure@0"). Each entry gives the agreement with 
 ground truth, Cohen's kappa, sensitivity and specificity (positive class =
 violation), with case-bootstrap CIs and, for small samples, Wilson and
 Clopper-Pearson intervals; the comparison with the constant judge (always
-"compliant"), with a Holm-adjusted p over the family of the card's entries; and the
-verdict: "usable" only if the judge beats the constant judge.
+"compliant"), with a Holm-adjusted p within its family (the validated criteria; the
+derived views); and the verdict: "usable" only if the judge beats the constant judge
+and its agreement reaches the floor.
 
 The card says how well the judge agrees with the ground truth supplied. It says
 nothing about the quality of that ground truth, and a usable criterion is still an
@@ -40,6 +41,7 @@ Verdict = Literal["usable", "not_usable"]
 # Why an entry is not usable
 REASON_NOT_BETTER = "not_better_than_constant"
 REASON_NO_USABLE_ANSWER = "no_usable_answer"
+REASON_BELOW_FLOOR = "below_agreement_floor"
 
 
 class _Frozen(BaseModel):
@@ -74,7 +76,7 @@ class ConstantComparison(_Frozen):
     """Judge agreement minus the agreement of the constant judge, per case.
 
     estimate and ci95 are unadjusted; p_holm and ci_bonferroni are adjusted over the
-    family of the card's entries (family_size).
+    entry's family (family_size): the validated criteria, or the derived views.
     """
 
     constant_agreement: float
@@ -137,11 +139,12 @@ class ValidationSettings(_Frozen):
     n_boot: int
     alpha: float
     min_usable: float
+    agreement_floor: float
     seeds: str = "<statistic>:<judge model>:<entry ref>"
     verdict_rule: str = (
-        "usable if the judge beats the constant judge: Holm-adjusted p below alpha and "
-        "Bonferroni-adjusted CI of the difference above 0, over the family of the card's "
-        "entries"
+        "usable if the judge beats the constant judge (Holm-adjusted p below alpha and "
+        "Bonferroni-adjusted CI of the difference above 0, within its family: the validated "
+        "criteria, or the derived views) and its agreement reaches the floor"
     )
 
 
@@ -154,7 +157,8 @@ class JudgeCard(_Frozen):
     stack_varied: tuple[str, ...]  # fingerprint fields that differed between calls
     corpus: CorpusInfo
     settings: ValidationSettings
-    family: tuple[str, ...]  # entries compared with the constant judge, one family
+    # entries compared with the constant judge, by family ("criteria", "derived_views")
+    families: dict[str, tuple[str, ...]]
     entries: dict[str, CardEntry]
     notice: str = INDICATOR_NOTICE
     scope: str = SCOPE_NOTE
@@ -221,7 +225,9 @@ def render_markdown(card: JudgeCard) -> str:
         f"- Question orders: {', '.join(s.orders)} · calls per case: "
         + ", ".join(f"{o} {n}" for o, n in s.calls_per_case.items()),
         f"- Bootstrap: {s.n_boot} draws by case · alpha {s.alpha} · seeds `{s.seeds}`",
-        f"- Verdict rule: {s.verdict_rule} (family of {len(card.family)}).",
+        f"- Verdict rule: {s.verdict_rule}; agreement floor {_pct(s.agreement_floor)} %. "
+        "Families: " + "; ".join(f"{n} ({len(refs)})" for n, refs in card.families.items())
+        + ".",
         "",
         "## Stack",
         "",

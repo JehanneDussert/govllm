@@ -11,8 +11,12 @@ Rules (those of scripts/test_retest.py, the source of the published figures):
 - kappa, sensitivity and specificity come from (judge, truth) counts averaged over
   the usable calls of a (case, order) and summed over orders;
 - the constant judge answers "compliant" to every sub-question; the difference with
-  it is computed per case and tested as one family over the card's entries (Holm p,
-  Bonferroni CI);
+  it is computed per case and tested in two families (Holm p, Bonferroni CI): the
+  validated criteria, and the derived views (subsets of a criterion's sub-questions,
+  so not independent of it);
+- the verdict is "usable" only if the judge beats the constant judge in its family
+  and its agreement reaches the floor (0.75 by default, the RELIABLE threshold of
+  scripts/judge_reliability.py);
 - unusable calls are never dropped silently: they are counted (usable rate) and the
   worst case (unusable = disagreement) is reported.
 """
@@ -30,6 +34,7 @@ from typing import Literal
 from . import stats
 from ._version import __version__
 from .card import (
+    REASON_BELOW_FLOOR,
     REASON_NO_USABLE_ANSWER,
     REASON_NOT_BETTER,
     CardEntry,
@@ -54,6 +59,7 @@ logger = logging.getLogger(__name__)
 N_BOOT = 10000
 ALPHA = 0.05
 MIN_USABLE = 0.95
+AGREEMENT_FLOOR = 0.75  # RELIABLE threshold of scripts/judge_reliability.py
 SMALL_SAMPLE = 30  # cases per entry under which intervals are flagged as wide
 
 
@@ -220,6 +226,7 @@ def build_card(
     n_boot: int = N_BOOT,
     alpha: float = ALPHA,
     min_usable: float = MIN_USABLE,
+    agreement_floor: float = AGREEMENT_FLOOR,
     created: datetime | None = None,
 ) -> JudgeCard:
     """The identity card of `judge_model` from checklist results keyed by case id.
@@ -229,6 +236,8 @@ def build_card(
     """
     if annotators < 1:
         raise ValueError("annotators must be at least 1")
+    if not 0.0 <= agreement_floor <= 1.0:
+        raise ValueError("agreement_floor must be in [0, 1]")
     check_corpus(corpus)
     by_id = {c.id: c for c in corpus}
     for case_id, rs in results.items():
@@ -255,8 +264,14 @@ def build_card(
 
     measured = {spec.ref: _measure(spec, corpus, results, orders, judge_model, n_boot)
                 for spec in specs}
-    family_tests = {ref: m.vs_constant for ref, m in measured.items() if m.vs_constant is not None}
-    adjusted = stats.holm(family_tests, alpha) if family_tests else {}
+    families: dict[str, tuple[str, ...]] = {}
+    adjusted: dict[str, stats.FamilyTest] = {}
+    for kind, name in (("criterion", "criteria"), ("derived_view", "derived_views")):
+        tests = {s.ref: measured[s.ref].vs_constant for s in specs if s.kind == kind}
+        family = {ref: t for ref, t in tests.items() if t is not None}
+        if family:
+            families[name] = tuple(family)
+            adjusted.update(stats.holm(family, alpha))
     entries: dict[str, CardEntry] = {}
     for spec in specs:
         m = measured[spec.ref]
@@ -272,6 +287,8 @@ def build_card(
                 family_size=adj.family_size, better_than_constant=better)
             if not better:
                 reasons.append(REASON_NOT_BETTER)
+            if m.agreement.estimate is None or m.agreement.estimate < agreement_floor:
+                reasons.append(REASON_BELOW_FLOOR)
         else:
             reasons.append(REASON_NO_USABLE_ANSWER)
         usable_rate = round(m.n_usable / m.n_calls, 6) if m.n_calls else None
@@ -299,8 +316,9 @@ def build_card(
                           cases_per_criterion=dict(sorted(counts_per_criterion.items())),
                           annotators=annotators),
         settings=ValidationSettings(orders=orders, calls_per_case=calls_per_case, n_boot=n_boot,
-                                    alpha=alpha, min_usable=min_usable),
-        family=tuple(family_tests),
+                                    alpha=alpha, min_usable=min_usable,
+                                    agreement_floor=agreement_floor),
+        families=families,
         entries=entries,
     )
 
@@ -348,6 +366,7 @@ async def validate(
     n_boot: int = N_BOOT,
     alpha: float = ALPHA,
     min_usable: float = MIN_USABLE,
+    agreement_floor: float = AGREEMENT_FLOOR,
 ) -> JudgeCard:
     """Run `judge` in checklist mode on every case, order and repetition, one call at
     a time, and return its identity card (see build_card)."""
@@ -369,4 +388,4 @@ async def validate(
         logger.info("validate %s: case %d/%d", judge.model, i, len(corpus))
     return build_card(judge.model, corpus, results, annotators=annotators,
                       corpus_name=corpus_name, views=views, n_boot=n_boot, alpha=alpha,
-                      min_usable=min_usable)
+                      min_usable=min_usable, agreement_floor=agreement_floor)
