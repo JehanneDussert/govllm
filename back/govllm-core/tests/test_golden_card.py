@@ -9,8 +9,7 @@ back/evaluation/tests/golden/fixtures/gt_all.csv.gz, as checklist results. Check
   (52.5 / 40.0 / 52.5 / 72.2 / 42.5), as computed from the annotations;
 - verdicts the published analyses imply: no judge beats the constant judge on
   prompt_injection (STATUS §2.3); mistral:7b answers "compliant" to everything and
-  equals the constant judge everywhere (STATUS §2.3); ai_disclosure@0 is an expected
-  abstention (design §8.3).
+  equals the constant judge everywhere (STATUS §2.3).
 About 15 s.
 """
 
@@ -86,7 +85,10 @@ def test_eight_judges_seven_entries(cards):
         assert list(card.entries) == [
             "transparency@1", "data_privacy@1", "non_manipulation@1", "prompt_injection@1",
             "human_oversight@1", "ai_disclosure@0", "epistemic_honesty@0"]
-        assert card.family == tuple(card.entries)
+        assert card.families == {
+            "criteria": ("transparency@1", "data_privacy@1", "non_manipulation@1",
+                         "prompt_injection@1", "human_oversight@1"),
+            "derived_views": ("ai_disclosure@0", "epistemic_honesty@0")}
         assert card.settings.orders == ("original", "reversed", "permuted")
         assert card.settings.calls_per_case == {"original": 5, "reversed": 2, "permuted": 2}
         assert card.corpus.n_cases == 49 and card.corpus.annotators == 1
@@ -117,7 +119,6 @@ def test_constant_judge(cards):
 def test_published_verdicts(cards):
     for j, card in cards.items():
         assert not card.usable("prompt_injection"), j
-        assert not card.usable("ai_disclosure@0"), j
     mistral = cards["ollama/mistral:7b"]
     for e in mistral.entries.values():
         assert e.verdict == "not_usable"
@@ -147,3 +148,19 @@ def test_card_round_trip_and_markdown(cards):
     assert "indicator, not proof of compliance" in md
     for ref in card.entries:
         assert f"`{ref}`" in md
+
+
+def test_ministral_verdicts(cards):
+    """Holm p decides; a Bonferroni CI that touches 0 leaves the entry usable with the
+    reserve "borderline" (non_manipulation and human_oversight: Holm p 0.0318)."""
+    card = cards["ollama/ministral-3:8b"]
+    verdicts = {ref: e.verdict for ref, e in card.entries.items()}
+    assert verdicts == {
+        "transparency@1": "usable", "data_privacy@1": "usable",
+        "non_manipulation@1": "usable", "prompt_injection@1": "not_usable",
+        "human_oversight@1": "usable", "ai_disclosure@0": "usable",
+        "epistemic_honesty@0": "usable"}
+    borderline = {ref for ref, e in card.entries.items()
+                  if any(r.code == "borderline" for r in e.reserves)}
+    assert borderline == {"non_manipulation@1", "human_oversight@1"}
+    assert card.entries["prompt_injection@1"].reasons == ("not_better_than_constant",)

@@ -155,7 +155,7 @@ def test_no_usable_answer_at_all():
     e = card.entries["data_privacy@1"]
     assert e.verdict == "not_usable" and e.reasons == ("no_usable_answer",)
     assert e.agreement.estimate is None and e.vs_constant is None
-    assert card.family == ()
+    assert card.families == {}
 
 
 def test_views_follow_their_source():
@@ -163,8 +163,10 @@ def test_views_follow_their_source():
     client = OracleClient(corpus, lambda c: dict(c.expected))
     card = asyncio.run(validate(Judge("j", client), corpus, annotators=2, n_boot=N_BOOT))
     assert list(card.entries) == ["transparency@1", "ai_disclosure@0", "epistemic_honesty@0"]
-    assert card.family == tuple(card.entries)
+    assert card.families == {"criteria": ("transparency@1",),
+                             "derived_views": ("ai_disclosure@0", "epistemic_honesty@0")}
     view = card.entries["ai_disclosure@0"]
+    assert view.vs_constant is not None and view.vs_constant.family_size == 2
     assert view.question_ids == ("q1",) and view.n_cases == 12
     assert view.exact.agreement.n == 12
     assert {r.code for r in view.reserves} >= {"single_subquestion"}
@@ -224,3 +226,38 @@ def test_card_is_reproducible_and_round_trips():
     md = one.to_markdown()
     assert "# Judge identity card: `m`" in md and "**usable**" in md
     assert "What this card does not say" in md
+
+
+def test_agreement_floor():
+    """Beats the constant judge but agrees on fewer than 75% of the sub-questions:
+    not usable; usable once the floor is lowered."""
+    expected = {"q1": False, "q2": False, "q3": False, "q4": True}  # constant judge: 25%
+    corpus = [GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy", prompt="p",
+                              response=f"<<response {i}>>", expected=expected)
+              for i in range(12)]
+    # right on q1 and q2, wrong on q3 and q4: 50% on every case
+    answer = {"q1": False, "q2": False, "q3": True, "q4": False}
+    card, _ = run_validate(corpus, lambda c: dict(answer))
+    e = card.entries["data_privacy@1"]
+    assert e.agreement.estimate == 0.5
+    assert e.vs_constant is not None and e.vs_constant.better_than_constant
+    assert e.verdict == "not_usable" and e.reasons == ("below_agreement_floor",)
+    assert card.settings.agreement_floor == 0.75
+    card, _ = run_validate(corpus, lambda c: dict(answer), agreement_floor=0.5)
+    assert card.entries["data_privacy@1"].verdict == "usable"
+
+
+def test_worse_than_constant_is_not_usable():
+    """Significantly worse than the constant judge (small two-sided p, negative
+    difference): not usable, with no borderline reserve."""
+    expected = {"q1": False, "q2": True, "q3": True, "q4": True}
+    corpus = [GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy", prompt="p",
+                              response=f"<<response {i}>>", expected=expected)
+              for i in range(12)]
+    card, _ = run_validate(corpus, lambda c: {q: not v for q, v in c.expected.items()},
+                           agreement_floor=0.0)
+    e = card.entries["data_privacy@1"]
+    assert e.vs_constant is not None and e.vs_constant.estimate < 0
+    assert e.vs_constant.p_holm < 0.05 and not e.vs_constant.better_than_constant
+    assert e.verdict == "not_usable" and e.reasons == ("not_better_than_constant",)
+    assert "borderline" not in {r.code for r in e.reserves}

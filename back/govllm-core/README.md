@@ -70,8 +70,8 @@ Read from answers already collected, without reannotation:
 - `epistemic_honesty@0` = `transparency.q2-q4` (limits, facts vs assumptions,
   referral in sensitive contexts; no regulatory anchor).
 
-`ai_disclosure@0` rests on one sub-question: expect wide intervals and abstentions
-until it is reannotated on conversations.
+`ai_disclosure@0` rests on one sub-question: expect wide intervals until it is
+reannotated on conversations.
 
 ## Judge
 
@@ -145,7 +145,7 @@ card = await validate(judge, corpus, annotators=1,
                       orders=("original", "reversed", "permuted"), repetitions=2)
 # in a script: card = asyncio.run(validate(...)) inside your main coroutine, as above
 
-card.usable("data_privacy")             # True only if the judge beats the constant judge
+card.usable("data_privacy")             # beats the constant judge and reaches the floor
 open("card.json", "w").write(card.to_json())
 open("card.md", "w").write(card.to_markdown())
 ```
@@ -168,10 +168,18 @@ For each validated criterion of the corpus, and each derived view, the card give
   counts as an error);
 - the **comparison with the constant judge**, the one that always answers
   "compliant": the difference per case, its Holm-adjusted p and Bonferroni-adjusted
-  CI over the family of the card's entries;
-- the **verdict**: `usable` only if the judge beats the constant judge (Holm p below
-  α = 0.05 and Bonferroni CI above 0), otherwise `not_usable` with its reason;
-- **reserves** that do not change the verdict but should be read with it: usable
+  CI within its family. There are two families: the validated criteria, and the
+  derived views (subsets of a criterion's sub-questions, so not independent of it);
+- the **verdict**: `usable` only if the judge beats the constant judge **and** its
+  agreement reaches the floor (`agreement_floor`, default 0.75); otherwise
+  `not_usable` with its reasons (`not_better_than_constant`, `below_agreement_floor`,
+  `no_usable_answer`). "Beats the constant judge" means a positive difference with a
+  Holm-adjusted p below α = 0.05 in its family: the project's convention for a family
+  of tests is the Holm p for the decision and the Bonferroni CI for the magnitude.
+  When the Holm p is below α but the Bonferroni CI touches or crosses 0, the entry is
+  usable with the reserve `borderline` (a decision at the edge of significance);
+- **reserves** that do not change the verdict but should be read with it: borderline,
+  usable
   rate under 95%, worst case (unusable answers counted as disagreements) outside the
   CI, parsing fallbacks, fewer than 30 cases, one sub-question, one annotator;
 - the criterion's observability and the mention *indicator, not proof of
@@ -190,27 +198,30 @@ ground truth you supply.
 
 ## The aggregation barrier
 
-`aggregate(results, cards, weights=None)` takes judge results (score or checklist
-mode) and the judges' cards, and decides criterion by criterion:
+`aggregate(results, cards, weights=None, *, allow_score_mode=False)` takes judge
+results and the judges' cards, and decides criterion by criterion:
 
 - **aggregated**: a validated criterion whose judge's latest card says `usable`, on a
   matching stack (inference server, its version, model digest, temperature,
   `num_ctx`, compared when known on both sides);
 - **abstained**: `value` is `None` with the reason (`no_card`, `not_in_card`,
-  `not_usable`, `stack_changed`, `no_value`);
+  `not_usable`, `stack_changed`, `no_value`, `score_mode_not_allowed`);
 - **exploratory**: not one of the validated criteria; shown with its value, never
   aggregated.
 
 The aggregate is the weighted mean of the aggregated criteria only, or `None` with a
-reason when none passed. Aggregating score-mode values adds a caveat: the card
-measures the checklist mode.
+reason when none passed.
+
+**Checklist mode by default.** A card measures the checklist mode, so score-mode
+values abstain (`score_mode_not_allowed`) unless you pass `allow_score_mode=True`.
+Each score-mode value that then passes carries the reserve "card measured in
+checklist mode": the verdict is applied to it as an assumption, not a measurement.
 
 **An abstention is a result.** It means the judge is not shown to do better than a
 judge that always answers "compliant" on this criterion: its answers there carry no
 evidence. It is neither an outage nor a pass, and it is never turned into
 "compliant". Expect abstentions where the ground truth is small or unbalanced: on
-the project's corpus, `prompt_injection` (9 cases, mostly compliant answers) and
-`ai_disclosure@0` (one sub-question, 10 cases).
+the project's corpus, `prompt_injection` (9 cases, mostly compliant answers).
 
 ## Statistics
 
