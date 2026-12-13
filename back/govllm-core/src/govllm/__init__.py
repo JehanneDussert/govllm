@@ -4,11 +4,16 @@ Measures, criterion by criterion, whether a local LLM judge does better than a
 constant judge against human ground truth. Every criterion is an indicator, not
 proof of compliance.
 
-This version contains the pure layer: criteria and derived views, prompts, parsing,
-statistics and result schemas. No I/O.
+Contents: the validated criteria and derived views, prompts, parsing, statistics,
+result schemas, and the Judge with its injected OpenAI-compatible client. Call
+validate before using a judge on a criterion (coming next): govllm ships no default
+judge and no default panel.
 """
 
+import logging
+
 from ._version import __version__
+from .client import ChatClient, ChatResponse, OpenAICompatible
 from .criteria import (
     CRITERIA,
     DERIVED_VIEWS,
@@ -19,27 +24,46 @@ from .criteria import (
     SubQuestion,
     get_criterion,
 )
+from .guard import SelfJudgingError, same_model, substitute_judge
+from .judge import Judge
+from .quirks import ModelQuirks
 from .schemas import (
     ChecklistParse,
+    ChecklistResult,
     CriterionScore,
     ExcludedCriterion,
+    ScoreResult,
     ScoresParse,
     StackFingerprint,
 )
+
+# A library does not configure logging: records go nowhere unless the caller
+# configures a handler.
+logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "CRITERIA",
     "DERIVED_VIEWS",
     "INDICATOR_NOTICE",
     "Anchor",
+    "ChatClient",
+    "ChatResponse",
     "ChecklistParse",
+    "ChecklistResult",
     "Criterion",
     "CriterionScore",
     "DerivedView",
     "ExcludedCriterion",
+    "Judge",
+    "ModelQuirks",
+    "OpenAICompatible",
+    "ScoreResult",
     "ScoresParse",
+    "SelfJudgingError",
     "StackFingerprint",
     "SubQuestion",
     "__version__",
     "get_criterion",
+    "same_model",
+    "substitute_judge",
 ]

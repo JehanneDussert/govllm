@@ -81,3 +81,36 @@ class StackFingerprint(BaseModel):
     prompt_sha256: str | None = None  # hash of the exact messages sent
     parser_version: str | None = None  # e.g. "parse@1"
     govllm_version: str | None = None
+
+
+class ScoreResult(BaseModel):
+    """One score-mode judge call: every requested criterion is either scored or
+    excluded with its reason."""
+
+    judge_model: str
+    scores: list[CriterionScore]
+    excluded: list[ExcludedCriterion]
+    raw_response: str | None = None
+    error: str | None = None  # why the call failed, if it did
+    latency_ms: int
+    fingerprint: StackFingerprint
+
+
+class ChecklistResult(BaseModel):
+    """One checklist-mode judge call (after retries) on one criterion.
+
+    status "ok" only with a complete true/false answer vector; otherwise the call is
+    a recorded failure with its raw output (or the call error).
+    """
+
+    judge_model: str
+    criterion_id: str
+    question_order: str
+    answers: dict[str, bool]
+    status: ChecklistStatus
+    parse_fallback: str | None = None
+    reason: str | None = None
+    raw_response: str | None = None
+    latency_ms: int
+    attempts: int
+    fingerprint: StackFingerprint
