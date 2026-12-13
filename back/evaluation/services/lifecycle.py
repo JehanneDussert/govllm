@@ -280,17 +280,19 @@ class SelfJudgingRefused(ValueError):
 def sas_judge(config, model: str, profile_id: str | None) -> tuple[str, JudgeSubstitution | None]:
     """Judge of an LMSYS-SAS run on `model`: the global judge, unless it is `model`.
 
-    Then another judge of the profile's effective panel (substitute_judge), recorded
-    as a JudgeSubstitution. Raises SelfJudgingRefused when there is none: the
-    qualification decision must not rest on self-judged scores.
+    Then another judge of the profile's effective panel, else fallback_judge_model
+    (substitute_judge), recorded as a JudgeSubstitution. Raises SelfJudgingRefused
+    when the fallback is `model` too: the qualification decision must not rest on
+    self-judged scores.
     """
     candidates = effective_judges(config, profile_id)
-    used = substitute_judge(config.judge_model, model, candidates)
+    used = substitute_judge(config.judge_model, model, candidates, config.fallback_judge_model)
     if used is None:
         raise SelfJudgingRefused(
-            f"'{model}' is the global judge and no other judge is in the effective "
-            f"panel of profile '{profile_id}': a model cannot judge its own answers. "
-            "Set another judge_model or add a panel member, then retry."
+            f"'{model}' is the global judge, no other judge is in the effective "
+            f"panel of profile '{profile_id}' and the fallback judge is '{model}' too: "
+            "a model cannot judge its own answers. Set another judge_model or "
+            "fallback_judge_model, or add a panel member, then retry."
         )
     if used == config.judge_model:
         return used, None
@@ -298,7 +300,9 @@ def sas_judge(config, model: str, profile_id: str | None) -> tuple[str, JudgeSub
         criteria=[c.id for c in config.criteria if c.enabled],
         requested_judge=config.judge_model,
         used_judge=used,
-        reason="judge is the model under qualification",
+        reason="judge is the model under qualification; "
+        + ("replaced by another judge of the effective panel" if used in candidates
+           else "no other judge in the effective panel, fallback judge used"),
     )
 
 

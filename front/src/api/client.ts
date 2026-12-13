@@ -200,6 +200,7 @@ export interface JudgeConfig {
   active_use_case_id: string | null
   judge_model: string
   arena_judge_models: string[]
+  fallback_judge_model: string // used when the judge is the generator and no other panel judge is available
   routing_strategy: string
   alpha: number
   variance_threshold: number
