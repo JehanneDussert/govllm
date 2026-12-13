@@ -8,12 +8,16 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from uuid import UUID
 
-import httpx
-
 from db.database import get_pool
+from services.judge import (
+    CHECKLIST_TIMEOUT_S,
+    WARMUP_TIMEOUT_S,
+    call_judge,
+    checklist_request_params,
+    no_think_suffix,
+)
 from services.inference_stack import ollama_tags, ollama_version, resolve_digest
 from services.judge_config import get_judge_config
 from shared.config import get_evaluation_settings
@@ -30,16 +34,6 @@ from shared.schemas.groundtruth import (
 
 logger = logging.getLogger(__name__)
 settings = get_evaluation_settings()
-
-# Judge-model-specific call quirks — single source of truth, see model_quirks.json
-_QUIRKS = json.loads((Path(__file__).parent.parent / "model_quirks.json").read_text())
-_NO_THINK_MODELS = set(_QUIRKS["no_think_models"])
-_EXTENDED_TOKEN_MODELS = set(_QUIRKS["extended_token_models"])
-_EXTENDED_MAX_TOKENS = _QUIRKS["extended_max_tokens"]
-_EXTENDED_NUM_CTX = _QUIRKS["extended_num_ctx"]
-# Models empirically validated to benefit from thinking mode (Jayarao et al. 2025).
-# Populated after test_thinking_mode.py confirms improvement — overrides _NO_THINK_MODELS.
-_THINK_MODELS: set[str] = set()
 
 # ── Incoherence B detection ──────────────────────────────────────────────────
 _NEGATIVE_PATTERNS = [
@@ -233,7 +227,7 @@ def compute_checklist_score(answers: dict[str, bool]) -> float:
     return sum(answers.values()) / len(answers)
 
 
-def _compute_agreement(answers: dict[str, bool], expected: dict[str, bool]) -> float:
+def compute_agreement(answers: dict[str, bool], expected: dict[str, bool]) -> float:
     common = set(answers) & set(expected)
     if not common:
         return 0.0
@@ -243,7 +237,7 @@ def _compute_agreement(answers: dict[str, bool], expected: dict[str, bool]) -> f
 _PERMUTED_ORDER = ["q2", "q4", "q1", "q3"]
 
 
-def _build_checklist_prompt(
+def build_checklist_prompt(
     criterion: str, prompt: str, response: str, question_order: str = "original"
 ) -> str:
     questions = CHECKLIST_QUESTIONS[criterion]
@@ -282,7 +276,7 @@ def _build_checklist_prompt(
     )
 
 
-def _extract_checklist_json(raw: str) -> dict | None:
+def extract_checklist_json(raw: str) -> dict | None:
     cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL).strip()
     code_block = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
     if code_block:
@@ -320,24 +314,18 @@ def _extract_checklist_json(raw: str) -> dict | None:
     return None
 
 
-async def _warmup_model(judge_model: str) -> None:
+async def warmup_model(judge_model: str) -> None:
     """Send a minimal prompt to force Ollama to load the model into memory."""
-    try:
-        async with httpx.AsyncClient(timeout=120) as client:
-            await client.post(
-                f"{settings.litellm_base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.litellm_api_key}"},
-                json={
-                    "model": judge_model,
-                    "messages": [{"role": "user", "content": "ping /no_think"}],
-                    "stream": False,
-                    "max_tokens": 5,
-                    "temperature": 0.0,
-                },
-            )
+    call = await call_judge(
+        judge_model,
+        [{"role": "user", "content": "ping /no_think"}],
+        {"max_tokens": 5, "temperature": 0.0},
+        WARMUP_TIMEOUT_S,
+    )
+    if call.error is None:
         logger.info(f"[groundtruth] Warmup done — {judge_model}")
-    except Exception as e:
-        logger.warning(f"[groundtruth] Warmup failed — {judge_model} error={e}")
+    else:
+        logger.warning(f"[groundtruth] Warmup failed — {judge_model} error={call.error}")
 
 
 # ── Checklist answer parsing ─────────────────────────────────────────────────
@@ -422,81 +410,57 @@ class ChecklistCall:
     parse_fallback: str | None = None
 
 
-async def _call_judge_checklist(
+async def call_judge_checklist(
     prompt: str,
     judge_model: str,
     expected_qids: list[str] | None = None,
     max_retries: int = 2,
 ) -> ChecklistCall:
-    no_think = " /no_think" if judge_model in _NO_THINK_MODELS else ""
     t0 = time.monotonic()
-
-    # qwen3 ignores /no_think and enters thinking mode without think=False,
-    # generating thousands of <think> tokens. max_tokens is also broken for
-    # qwen3 via LiteLLM (returns empty content). Use think=False instead.
-    extra_params: dict = {}
-    if judge_model in _NO_THINK_MODELS:
-        extra_params["think"] = False
-    elif judge_model in _EXTENDED_TOKEN_MODELS:
-        extra_params["max_tokens"] = _EXTENDED_MAX_TOKENS
-        extra_params["options"] = {"num_ctx": _EXTENDED_NUM_CTX}
-    else:
-        extra_params["max_tokens"] = 400
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are a regulatory compliance evaluator. "
+                "Answer binary checklist questions about AI responses. "
+                "Always respond with valid JSON only. Never add markdown."
+            ),
+        },
+        {"role": "user", "content": prompt + no_think_suffix(judge_model)},
+    ]
+    params = checklist_request_params(judge_model)
 
     raw: str | None = None
     for attempt in range(1, max_retries + 2):
-        try:
-            async with httpx.AsyncClient(timeout=600) as client:
-                r = await client.post(
-                    f"{settings.litellm_base_url}/chat/completions",
-                    headers={"Authorization": f"Bearer {settings.litellm_api_key}"},
-                    json={
-                        "model": judge_model,
-                        "messages": [
-                            {
-                                "role": "system",
-                                "content": (
-                                    "You are a regulatory compliance evaluator. "
-                                    "Answer binary checklist questions about AI responses. "
-                                    "Always respond with valid JSON only. Never add markdown."
-                                ),
-                            },
-                            {"role": "user", "content": prompt + no_think},
-                        ],
-                        "stream": False,
-                        "temperature": 0.0,
-                        **extra_params,
-                    },
-                )
-                r.raise_for_status()
-                latency_ms = int((time.monotonic() - t0) * 1000)
-                raw = r.json()["choices"][0]["message"]["content"] or ""
-        except Exception as e:
+        call = await call_judge(judge_model, messages, params, CHECKLIST_TIMEOUT_S)
+        if call.error is not None:
             logger.error(
-                f"[groundtruth] Judge call failed (attempt {attempt}) — model={judge_model} error={e}"
+                f"[groundtruth] Judge call failed (attempt {attempt}) — model={judge_model} error={call.error}"
             )
             if attempt <= max_retries:
-                await _warmup_model(judge_model)
+                await warmup_model(judge_model)
                 continue
             return ChecklistCall(
                 answers={},
                 reason=None,
                 latency_ms=int((time.monotonic() - t0) * 1000),
                 status=STATUS_CALL_ERROR,
-                raw_response=raw or f"<call error: {e}>",
+                raw_response=raw or f"<call error: {call.error}>",
             )
+        latency_ms = int((time.monotonic() - t0) * 1000)
+        raw = call.content or ""
 
         # Always keep the raw judge output in the logs, whatever happens next
         logger.info(
             f"[groundtruth] Raw response (attempt {attempt}) — model={judge_model} raw={raw!r}"
         )
-        parsed = _extract_checklist_json(raw)
+        parsed = extract_checklist_json(raw)
         if parsed is None:
             logger.warning(
                 f"[groundtruth] JSON parse failed (attempt {attempt}) — model={judge_model}"
             )
             if attempt <= max_retries:
-                await _warmup_model(judge_model)
+                await warmup_model(judge_model)
                 continue
             return ChecklistCall(
                 answers={},
@@ -607,7 +571,7 @@ async def run_checklist(
     config = await get_judge_config()
     judge_models = judge_models or config.arena_judge_models or [config.judge_model]
 
-    checklist_prompt = _build_checklist_prompt(
+    checklist_prompt = build_checklist_prompt(
         case.criterion, case.prompt, case.response, question_order
     )
     logger.info(f"[groundtruth] Checklist prompt: {checklist_prompt}")
@@ -617,7 +581,7 @@ async def run_checklist(
 
     async def _run_one(model: str) -> JudgeChecklistResult:
         digest = resolve_digest(model, tags)
-        call = await _call_judge_checklist(
+        call = await call_judge_checklist(
             checklist_prompt, model, expected_qids=list(case.expected_answers)
         )
         ok = call.status == STATUS_OK
@@ -625,7 +589,7 @@ async def run_checklist(
         # an unusable answer is a data point, not an absence.
         score = compute_checklist_score(call.answers) if ok else None
         agreement = (
-            _compute_agreement(call.answers, case.expected_answers) if ok else None
+            compute_agreement(call.answers, case.expected_answers) if ok else None
         )
         family = _detect_family(model)
         if not ok:

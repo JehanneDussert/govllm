@@ -13,7 +13,7 @@ from db.models import (
     SasLmsysResult,
 )
 from services.judge_config import get_judge_config
-from services.judge import _call_judge, _build_judge_prompt, _extract_json
+from services.judge import call_judge_score, build_judge_prompt, extract_json
 from services.scores import recent_scores
 from shared.config import get_evaluation_settings
 
@@ -325,7 +325,7 @@ async def run_sas_lmsys(
         if not answer:
             continue
 
-        judge_prompt = _build_judge_prompt(
+        judge_prompt = build_judge_prompt(
             question=prompt,
             answer=answer,
             criteria=active_criteria,
@@ -333,10 +333,10 @@ async def run_sas_lmsys(
             policy_rules=config.policy_rules,
             use_case_system_prompt=None,
         )
-        raw = await _call_judge(judge_prompt, config.judge_model)
+        raw = await call_judge_score(judge_prompt, config.judge_model)
         if not raw:
             continue
-        parsed = _extract_json(raw)
+        parsed = extract_json(raw)
         if not parsed:
             continue
 

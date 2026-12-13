@@ -3,8 +3,8 @@
 
 
 """
-Shared judge utilities — used by both eval_runner and arena.
-Single source of truth for LiteLLM judge calls.
+Shared judge utilities — used by eval_runner, arena, lifecycle and groundtruth.
+Single source of truth for LiteLLM judge calls: call_judge().
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -32,7 +33,7 @@ _EXTENDED_MAX_TOKENS = _QUIRKS["extended_max_tokens"]
 _EXTENDED_NUM_CTX = _QUIRKS["extended_num_ctx"]
 
 
-def _build_judge_prompt(
+def build_judge_prompt(
     question: str,
     answer: str,
     criteria: list[JudgeCriterion],
@@ -183,7 +184,7 @@ def _extract_json_from_text(text: str) -> dict | None:
     return _repair_json(text[start:])
 
 
-def _extract_json(text: str) -> dict | None:
+def extract_json(text: str) -> dict | None:
     """Extract first valid JSON object from text, handling model-specific quirks."""
 
     # 1. Strip <think>...</think> tags (DeepSeek-r1, Qwen3)
@@ -206,50 +207,131 @@ def _extract_json(text: str) -> dict | None:
     return _extract_json_from_text(text)
 
 
-async def _call_judge(
-    prompt: str,
-    judge_model: str,
-    context_system_prompt: str | None = None,
-) -> str | None:
+# ── Judge calls ──────────────────────────────────────────────────────────────
+# call_judge() is the only function that sends a request to a judge through
+# LiteLLM. Score mode, checklist mode and the warm-up ping only differ by the
+# messages and the request parameters they pass (score_request_params,
+# checklist_request_params). Key order of `params` is kept in the request body:
+# the golden tests compare the bodies to the byte.
+
+SCORE_TIMEOUT_S = 240
+CHECKLIST_TIMEOUT_S = 600
+WARMUP_TIMEOUT_S = 120
+
+
+@dataclass
+class JudgeCall:
+    """Outcome of one request to a judge.
+
+    content: the message content returned by the judge (None if the call failed
+    or the server returned no content). error: the exception text when the call
+    failed (HTTP error status, timeout, unexpected response shape), else None.
+    """
+
+    content: str | None
+    error: str | None
+    latency_ms: int
+
+
+def no_think_suffix(judge_model: str) -> str:
     # /no_think must be appended to the USER message so Ollama's chat template
     # picks it up as a directive and disables thinking mode at the template level.
     # Placing it in the system prompt has no effect on Qwen3's thinking toggle.
-    no_think_suffix = " /no_think" if judge_model in _NO_THINK_MODELS else ""
+    return " /no_think" if judge_model in _NO_THINK_MODELS else ""
+
+
+def score_request_params(judge_model: str) -> dict:
+    """Request parameters of a score-mode call (see model_quirks.json)."""
+    return {
+        "temperature": 0.0,
+        "max_tokens": (
+            _EXTENDED_MAX_TOKENS if judge_model in _EXTENDED_TOKEN_MODELS else 2048
+        ),
+        **(
+            {"options": {"num_ctx": _EXTENDED_NUM_CTX}}
+            if judge_model in _LARGE_CTX_MODELS
+            else {}
+        ),
+    }
+
+
+def checklist_request_params(judge_model: str) -> dict:
+    """Request parameters of a checklist-mode call (see model_quirks.json).
+
+    qwen3 ignores /no_think and enters thinking mode without think=False,
+    generating thousands of <think> tokens. max_tokens is also broken for
+    qwen3 via LiteLLM (returns empty content). Use think=False instead.
+    """
+    params: dict = {"temperature": 0.0}
+    if judge_model in _NO_THINK_MODELS:
+        params["think"] = False
+    elif judge_model in _EXTENDED_TOKEN_MODELS:
+        params["max_tokens"] = _EXTENDED_MAX_TOKENS
+        params["options"] = {"num_ctx": _EXTENDED_NUM_CTX}
+    else:
+        params["max_tokens"] = 400
+    return params
+
+
+async def call_judge(
+    judge_model: str,
+    messages: list[dict],
+    params: dict,
+    timeout: float,
+) -> JudgeCall:
+    """Send one non-streaming chat completion request to a judge through LiteLLM.
+
+    Body: {"model", "messages", "stream": false, **params}, in that order.
+    Never raises: a failed call is returned with `error` set.
+    """
+    t0 = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=240) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             r = await client.post(
                 f"{settings.litellm_base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {settings.litellm_api_key}"},
                 json={
                     "model": judge_model,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": _build_system_prompt(
-                                judge_model, context_system_prompt
-                            ),
-                        },
-                        {"role": "user", "content": prompt + no_think_suffix},
-                    ],
+                    "messages": messages,
                     "stream": False,
-                    "temperature": 0.0,
-                    "max_tokens": (
-                        _EXTENDED_MAX_TOKENS
-                        if judge_model in _EXTENDED_TOKEN_MODELS
-                        else 2048
-                    ),
-                    **(
-                        {"options": {"num_ctx": _EXTENDED_NUM_CTX}}
-                        if judge_model in _LARGE_CTX_MODELS
-                        else {}
-                    ),
+                    **params,
                 },
             )
             r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"]
+            content = r.json()["choices"][0]["message"]["content"]
     except Exception as e:
-        logger.error(f"[judge] Call failed — model={judge_model} error={e}")
+        return JudgeCall(
+            content=None,
+            error=str(e),
+            latency_ms=int((time.monotonic() - t0) * 1000),
+        )
+    return JudgeCall(
+        content=content, error=None, latency_ms=int((time.monotonic() - t0) * 1000)
+    )
+
+
+async def call_judge_score(
+    prompt: str,
+    judge_model: str,
+    context_system_prompt: str | None = None,
+) -> str | None:
+    """Score-mode call: returns the raw judge output, or None if the call failed."""
+    call = await call_judge(
+        judge_model,
+        [
+            {
+                "role": "system",
+                "content": _build_system_prompt(judge_model, context_system_prompt),
+            },
+            {"role": "user", "content": prompt + no_think_suffix(judge_model)},
+        ],
+        score_request_params(judge_model),
+        SCORE_TIMEOUT_S,
+    )
+    if call.error is not None:
+        logger.error(f"[judge] Call failed — model={judge_model} error={call.error}")
         return None
+    return call.content
 
 
 async def call_judge_for_criteria(
@@ -266,7 +348,7 @@ async def call_judge_for_criteria(
     Builds the prompt, calls the judge, parses JSON scores.
     Returns (scores, latency_ms).
     """
-    user_prompt = _build_judge_prompt(
+    user_prompt = build_judge_prompt(
         question=prompt,
         answer=answer,
         criteria=criteria,
@@ -276,7 +358,7 @@ async def call_judge_for_criteria(
     )
 
     t0 = time.monotonic()
-    raw = await _call_judge(user_prompt, judge_model, context_system_prompt)
+    raw = await call_judge_score(user_prompt, judge_model, context_system_prompt)
     latency_ms = int((time.monotonic() - t0) * 1000)
 
     if not raw:
@@ -285,7 +367,7 @@ async def call_judge_for_criteria(
 
     logger.info(f"[arena] RAW {judge_model}: {raw}")
 
-    parsed = _extract_json(raw)
+    parsed = extract_json(raw)
     if parsed is None:
         logger.warning(
             f"[arena] JSON parse failed — model={judge_model} raw={raw[:200]!r}"
