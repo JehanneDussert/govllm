@@ -1,0 +1,49 @@
+[project]
+name = "govllm"
+dynamic = ["version"]
+description = "Measure whether a small LLM judge can be trusted on a governance criterion, before using it: validity against human ground truth, with an identity card per judge."
+readme = "README.md"
+# Oldest CPython still receiving security fixes when 0.1.0 is prepared (December
+# 2026: 3.10 reached end of life in October 2026, PEP 619). Tested in CI on 3.11
+# (with the lowest allowed dependency versions) and on 3.14.
+requires-python = ">=3.11"
+license = "EUPL-1.2"
+license-files = ["LICENSE"]
+authors = [{ name = "Jehanne Dussert" }]
+keywords = ["llm", "llm-as-a-judge", "evaluation", "ai-governance", "validity"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pydantic>=2.7,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/JehanneDussert/govllm"
+Repository = "https://github.com/JehanneDussert/govllm"
+Issues = "https://github.com/JehanneDussert/govllm/issues"
+Paper = "https://arxiv.org/abs/2605.24737"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# The version is defined in one place only.
+[tool.hatch.version]
+path = "src/govllm/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/govllm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/govllm", "tests", "README.md", "LICENSE", "pyproject.toml"]

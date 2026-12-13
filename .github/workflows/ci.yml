@@ -39,3 +39,38 @@ jobs:
       - name: Unit and golden tests
         working-directory: back/evaluation
         run: ../.venv/bin/python -m pytest tests -q -p no:cacheprovider --ignore=tests/integration
+
+  # The govllm library (back/govllm-core): built as a wheel, installed in a clean
+  # virtual environment, tested against the installed wheel (not the sources).
+  # 3.11 = minimum supported version, with the lowest allowed pydantic; 3.14 = latest.
+  library:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.11"
+            pydantic: "pydantic==2.7.0"
+          - python-version: "3.14"
+            pydantic: "pydantic"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Licence file identical to the repository's
+        run: cmp LICENSE back/govllm-core/LICENSE
+      - name: ruff (default rules)
+        run: uvx ruff@0.14.10 check back/govllm-core
+      - name: mypy --strict (public API is typed, py.typed shipped)
+        run: uvx --with "pydantic" mypy@2.4.1 --strict back/govllm-core/src/govllm
+      - name: Build the wheel and the sdist
+        working-directory: back
+        run: uv build --package govllm --out-dir "$RUNNER_TEMP/dist"
+      - name: Install the wheel in a clean virtual environment
+        run: |
+          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP"/dist/govllm-*.whl "${{ matrix.pydantic }}" "pytest>=8"
+      - name: Tests against the installed wheel (golden tests included)
+        working-directory: back/govllm-core
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "import govllm; assert 'site-packages' in govllm.__file__, govllm.__file__"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest tests -q -p no:cacheprovider -W error

@@ -259,7 +259,8 @@ A preliminary few-shot calibration experiment (5 annotated examples per criterio
 ```
 govllm/
 ├── back/                    # three FastAPI microservices + shared layer
-│   └── README.md            # API reference + service structure
+│   ├── README.md            # API reference + service structure
+│   └── govllm-core/         # the govllm library (in development, not published)
 ├── docs/
 │   ├── benchmark/           # prompts, model references, judge results
 │   │   └── README.md        # pipeline + file schemas
@@ -271,6 +272,10 @@ govllm/
 │   └── run_full_benchmark.py
 └── infra/                   # Docker Compose, LiteLLM config, Prometheus, Grafana
 ```
+
+### The govllm library (in development)
+
+`back/govllm-core/` is the `govllm` Python library extracted from the evaluation service: *certify the judges, not compliance*. Version 0.1.0 is in development and **not published**. Its first part holds the pure layer: the five validated criteria (anchors with consultation date, observability, what each can and cannot assert), the derived views `ai_disclosure@0` and `epistemic_honesty@0`, the judge prompts (frozen to the byte), the parsing of judge outputs and the statistics. Golden tests check that it rebuilds the published prompts, parses stored judge outputs as stored, and reproduces `docs/ground_truth/analysis/test_retest.json` exactly. The judge client, `validate` and the judge identity card come next; the service does not use the library yet. See [back/govllm-core/README.md](back/govllm-core/README.md).
 
 ---
 
