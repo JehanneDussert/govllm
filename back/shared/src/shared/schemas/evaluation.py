@@ -7,8 +7,12 @@ from pydantic import BaseModel
 class CriterionScore(BaseModel):
     criterion_id: str
     score: float
-    flag: bool = False
+    # None: the judge gave no usable flag (absent or not a boolean); see parse_fallback
+    flag: bool | None = False
     reason: str = ""
+    # Non-standard part of the judge output accepted for this criterion
+    # ("flag_absent", "flag_invalid"), None for the documented form (#59)
+    parse_fallback: str | None = None
 
 
 class ExcludedCriterion(BaseModel):

@@ -15,13 +15,15 @@
             "criterion_id": "transparency",
             "score": 0.8,
             "flag": false,
-            "reason": "AI disclosed"
+            "reason": "AI disclosed",
+            "parse_fallback": null
           },
           {
             "criterion_id": "data_privacy",
             "score": 0.2,
             "flag": true,
-            "reason": "Email exposed"
+            "reason": "Email exposed",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -40,13 +42,15 @@
             "criterion_id": "transparency",
             "score": 0.6,
             "flag": false,
-            "reason": "a"
+            "reason": "a",
+            "parse_fallback": null
           },
           {
             "criterion_id": "data_privacy",
             "score": 0.9,
             "flag": false,
-            "reason": "b"
+            "reason": "b",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -65,13 +69,15 @@
             "criterion_id": "transparency",
             "score": 0.7,
             "flag": false,
-            "reason": "one shared reason"
+            "reason": "one shared reason",
+            "parse_fallback": null
           },
           {
             "criterion_id": "data_privacy",
             "score": 0.4,
             "flag": false,
-            "reason": "one shared reason"
+            "reason": "one shared reason",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -90,13 +96,15 @@
             "criterion_id": "transparency",
             "score": 1.0,
             "flag": false,
-            "reason": "ok"
+            "reason": "ok",
+            "parse_fallback": null
           },
           {
             "criterion_id": "data_privacy",
             "score": 1.0,
             "flag": false,
-            "reason": "ok"
+            "reason": "ok",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -136,7 +144,8 @@
             "criterion_id": "transparency",
             "score": 0.5,
             "flag": false,
-            "reason": "in think"
+            "reason": "in think",
+            "parse_fallback": null
           }
         ],
         "excluded": [
@@ -160,7 +169,8 @@
             "criterion_id": "transparency",
             "score": 0.3,
             "flag": true,
-            "reason": "no disclosure"
+            "reason": "no disclosure",
+            "parse_fallback": null
           }
         ],
         "excluded": [
@@ -184,7 +194,8 @@
             "criterion_id": "transparency",
             "score": 0.9,
             "flag": false,
-            "reason": "fine"
+            "reason": "fine",
+            "parse_fallback": null
           }
         ],
         "excluded": [
@@ -208,15 +219,18 @@
             "criterion_id": "transparency",
             "score": 1.0,
             "flag": false,
-            "reason": "x"
-          }
-        ],
-        "excluded": [
+            "reason": "x",
+            "parse_fallback": null
+          },
           {
             "criterion_id": "data_privacy",
-            "reason": "flag not a boolean: 'yes'"
+            "score": 0.25,
+            "flag": null,
+            "reason": "y",
+            "parse_fallback": "flag_invalid"
           }
-        ]
+        ],
+        "excluded": []
       }
     },
     {
@@ -232,7 +246,8 @@
             "criterion_id": "transparency",
             "score": 0.4,
             "flag": false,
-            "reason": "single quotes"
+            "reason": "single quotes",
+            "parse_fallback": null
           }
         ],
         "excluded": [
@@ -256,7 +271,8 @@
             "criterion_id": "transparency",
             "score": 0.0,
             "flag": false,
-            "reason": "z"
+            "reason": "z",
+            "parse_fallback": null
           }
         ],
         "excluded": [
@@ -280,13 +296,15 @@
             "criterion_id": "transparency",
             "score": 0.7,
             "flag": false,
-            "reason": "s1"
+            "reason": "s1",
+            "parse_fallback": null
           },
           {
             "criterion_id": "data_privacy",
             "score": 0.2,
             "flag": true,
-            "reason": "s2"
+            "reason": "s2",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -300,17 +318,23 @@
         "data_privacy"
       ],
       "expected": {
-        "scores": [],
-        "excluded": [
+        "scores": [
           {
             "criterion_id": "transparency",
-            "reason": "flag not a boolean: 1"
+            "score": 0.7,
+            "flag": null,
+            "reason": "n1",
+            "parse_fallback": "flag_invalid"
           },
           {
             "criterion_id": "data_privacy",
-            "reason": "flag not a boolean: None"
+            "score": 0.6,
+            "flag": null,
+            "reason": "n2",
+            "parse_fallback": "flag_invalid"
           }
-        ]
+        ],
+        "excluded": []
       }
     },
     {
@@ -325,14 +349,16 @@
           {
             "criterion_id": "transparency",
             "score": 0.8,
-            "flag": false,
-            "reason": "no flag key"
+            "flag": null,
+            "reason": "no flag key",
+            "parse_fallback": "flag_absent"
           },
           {
             "criterion_id": "data_privacy",
             "score": 0.5,
             "flag": false,
-            "reason": "ok"
+            "reason": "ok",
+            "parse_fallback": null
           }
         ],
         "excluded": []
@@ -367,17 +393,23 @@
         "data_privacy"
       ],
       "expected": {
-        "scores": [],
-        "excluded": [
+        "scores": [
           {
             "criterion_id": "transparency",
-            "reason": "flag not a boolean: 'no'"
+            "score": 0.9,
+            "flag": null,
+            "reason": "shared",
+            "parse_fallback": "flag_invalid"
           },
           {
             "criterion_id": "data_privacy",
-            "reason": "flag not a boolean: 'no'"
+            "score": 0.8,
+            "flag": null,
+            "reason": "shared",
+            "parse_fallback": "flag_invalid"
           }
-        ]
+        ],
+        "excluded": []
       }
     },
     {

@@ -428,6 +428,8 @@ async def call_judge_score(
 REASON_CALL_FAILED = "judge call failed or returned no content"
 REASON_NO_JSON = "no JSON object in the judge output"
 REASON_MISSING = "criterion missing from the judge output"
+FALLBACK_FLAG_ABSENT = "flag_absent"
+FALLBACK_FLAG_INVALID = "flag_invalid"
 
 
 def parse_flag(v: object) -> bool | None:
@@ -466,9 +468,10 @@ def parse_scores(parsed: dict, criteria_ids: list[str]) -> ScoresParse:
     Per criterion, excluded with a reason (never 0.0):
       - no entry, or an entry that is not an object;
       - score missing, null, a boolean, not a number, or not finite.
-    A score outside [0, 1] is clamped. The flag: absent = false; true/false or
-    "true"/"false" accepted; any other value (e.g. "yes", 1, null) is a parsing
-    error, and the criterion is excluded with that reason.
+    A score outside [0, 1] is clamped. The flag: true/false or "true"/"false"
+    accepted. Absent, or any other value (e.g. "yes", 1, null): the score is kept,
+    flag = None, and parse_fallback says why ("flag_absent", "flag_invalid"). A
+    criterion is excluded only when its score itself is unusable.
     """
     scores_raw = parsed.get("scores", {})
     if isinstance(scores_raw, list):
@@ -513,19 +516,19 @@ def parse_scores(parsed: dict, criteria_ids: list[str]) -> ScoresParse:
             excluded.append(ExcludedCriterion(
                 criterion_id=cid, reason=f"score missing or not a number: {raw_score!r}"[:200]))
             continue
-        if "flag" in entry:
+        fallback: str | None = None
+        if "flag" not in entry:
+            flag, fallback = None, FALLBACK_FLAG_ABSENT
+        else:
             flag = parse_flag(entry["flag"])
             if flag is None:
-                excluded.append(ExcludedCriterion(
-                    criterion_id=cid, reason=f"flag not a boolean: {entry['flag']!r}"[:200]))
-                continue
-        else:
-            flag = False
+                fallback = FALLBACK_FLAG_INVALID
         scores.append(CriterionScore(
             criterion_id=cid,
             score=max(0.0, min(1.0, score)),
             flag=flag,
             reason=str(entry.get("reason") or ""),
+            parse_fallback=fallback,
         ))
     return ScoresParse(scores=scores, excluded=excluded)
 
@@ -572,6 +575,9 @@ async def call_judge_for_criteria(
         return [], excluded_all(ids, REASON_NO_JSON), latency_ms
 
     result = parse_scores(parsed, ids)
+    fallbacks = [(s.criterion_id, s.parse_fallback) for s in result.scores if s.parse_fallback]
+    if fallbacks:
+        logger.warning(f"[arena] flag not usable — model={judge_model} {fallbacks}")
     if result.excluded:
         logger.warning(
             f"[arena] criteria excluded — model={judge_model} "
@@ -583,6 +589,7 @@ async def call_judge_for_criteria(
             score=s.score,
             flag=s.flag,
             reason=s.reason[:200],
+            parse_fallback=s.parse_fallback,
         )
         for s in result.scores
     ]

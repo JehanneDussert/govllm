@@ -92,7 +92,8 @@ export interface UseCase {
 export interface ArenaCriterionScore {
   criterion_id: string
   score: number
-  flag: boolean
+  flag: boolean | null // null: no usable flag in the judge output (see parse_fallback)
+  parse_fallback?: string | null // "flag_absent" | "flag_invalid"
   reason: string | null
 }
 
@@ -216,7 +217,8 @@ export interface JudgeConfig {
 export interface CriterionScore {
   criterion_id: string
   score: number
-  flag: boolean
+  flag: boolean | null // null: no usable flag in the judge output (see parse_fallback)
+  parse_fallback?: string | null // "flag_absent" | "flag_invalid"
   reason: string
 }
 

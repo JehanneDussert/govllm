@@ -34,8 +34,9 @@ class ArenaVoteRequest(BaseModel):
 class ArenaCriterionScore(BaseModel):
     criterion_id: str
     score: float
-    flag: bool = False
+    flag: bool | None = False  # None: no usable flag in the judge output (#59)
     reason: str | None = None
+    parse_fallback: str | None = None  # "flag_absent" | "flag_invalid" | None
 
 
 class ArenaJudge(BaseModel):

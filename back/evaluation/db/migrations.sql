@@ -148,6 +148,10 @@ ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judge_substitutions JSONB;
 -- not a number, flag not a boolean), with the reason (#58, #59; services/judge.py::
 -- parse_scores). They are not in criteria_scores. NULL = row written before this column.
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS excluded_criteria JSONB;
+-- Arena: flag NULL when the judge gave no usable flag (absent or not a boolean); the
+-- score is kept and parse_fallback says why ("flag_absent", "flag_invalid") (#59).
+ALTER TABLE arena_criterion_scores ALTER COLUMN flag DROP NOT NULL;
+ALTER TABLE arena_criterion_scores ADD COLUMN IF NOT EXISTS parse_fallback TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_eval_results_trace   ON eval_results(trace_id);
 CREATE INDEX IF NOT EXISTS idx_eval_results_model   ON eval_results(model, use_case_id);

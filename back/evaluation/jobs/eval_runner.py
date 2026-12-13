@@ -203,6 +203,11 @@ async def evaluate_trace(
         # One parsing rule with the Arena and the LMSYS SAS (services/judge.py):
         # a criterion with no usable score is excluded with a reason, never 0.0.
         parse = parse_scores(parsed, ids)
+        fallbacks = [(s.criterion_id, s.parse_fallback) for s in parse.scores if s.parse_fallback]
+        if fallbacks:
+            logger.warning(
+                f"[eval] flag not usable — judge={judge_model} model={model} {fallbacks}"
+            )
         if parse.excluded:
             logger.warning(
                 f"[eval] criteria excluded — judge={judge_model} model={model} "

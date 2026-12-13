@@ -176,8 +176,9 @@ async def _persist_session(
                     await conn.execute(
                         """
                         INSERT INTO arena_criterion_scores
-                            (session_id, judge_id, criterion_id, score, flag, reason)
-                        VALUES ($1, $2, $3, $4, $5, $6)
+                            (session_id, judge_id, criterion_id, score, flag, reason,
+                             parse_fallback)
+                        VALUES ($1, $2, $3, $4, $5, $6, $7)
                         """,
                         session_id,
                         judge.judge_id,
@@ -185,6 +186,7 @@ async def _persist_session(
                         score.score,
                         score.flag,
                         score.reason,
+                        score.parse_fallback,
                     )
 
 

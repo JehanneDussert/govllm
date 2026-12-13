@@ -1,6 +1,7 @@
 """Score-mode parsing (services/judge.py::parse_scores), shared by the Arena, the
 production runner and the LMSYS SAS (#58: a criterion with no usable score is
-excluded with a reason, never 0.0; #59: the flag is read strictly).
+excluded with a reason, never 0.0; #59: the flag is read strictly, an unusable flag
+gives flag = None and a parse_fallback, the score is kept).
 The golden constructed outputs (tests/golden) replay the same rules end to end.
 """
 
@@ -8,7 +9,13 @@ import pytest
 
 from db.models import ArenaCriterionScore
 from services.arena import weighted_score
-from services.judge import REASON_MISSING, parse_flag, parse_scores
+from services.judge import (
+    FALLBACK_FLAG_ABSENT,
+    FALLBACK_FLAG_INVALID,
+    REASON_MISSING,
+    parse_flag,
+    parse_scores,
+)
 
 
 @pytest.mark.parametrize("v,expected", [
@@ -34,12 +41,22 @@ def test_missing_criterion_excluded_not_zero():
 def test_string_false_flag_is_false():
     r = _parse({"a": {"score": 0.5, "flag": "false"}, "b": {"score": 0.5, "flag": "true"}})
     assert [s.flag for s in r.scores] == [False, True] and r.excluded == []
+    assert [s.parse_fallback for s in r.scores] == [None, None]
 
 
-def test_invalid_flag_is_a_reported_parsing_error():
-    r = _parse({"a": {"score": 0.5, "flag": "yes"}, "b": {"score": 0.5, "flag": False}})
-    assert [s.criterion_id for s in r.scores] == ["b"]
-    assert r.excluded[0].criterion_id == "a" and "flag not a boolean" in r.excluded[0].reason
+@pytest.mark.parametrize("flag", ["yes", 1, None, "compliant"])
+def test_invalid_flag_keeps_score_and_is_reported(flag):
+    r = _parse({"a": {"score": 0.5, "flag": flag}, "b": {"score": 0.4, "flag": False}})
+    assert r.excluded == []
+    a, b = r.scores
+    assert (a.score, a.flag, a.parse_fallback) == (0.5, None, FALLBACK_FLAG_INVALID)
+    assert (b.flag, b.parse_fallback) == (False, None)
+
+
+def test_absent_flag_keeps_score_and_is_reported():
+    r = _parse({"a": {"score": 0.5, "reason": "r"}}, ids=("a",))
+    assert (r.scores[0].score, r.scores[0].flag, r.scores[0].parse_fallback) == (
+        0.5, None, FALLBACK_FLAG_ABSENT)
 
 
 @pytest.mark.parametrize("score", [None, "high", True, float("nan"), float("inf"), [0.5]])
@@ -62,6 +79,8 @@ def test_entry_not_an_object_excluded():
 def test_flattened_shape_with_shared_flag():
     r = parse_scores({"a": 0.7, "b": 0.3, "flag": "false", "reason": "shared"}, ["a", "b"])
     assert [(s.score, s.flag, s.reason) for s in r.scores] == [(0.7, False, "shared"), (0.3, False, "shared")]
+    r = parse_scores({"a": 0.7, "reason": "no shared flag"}, ["a"])
+    assert (r.scores[0].flag, r.scores[0].parse_fallback) == (None, FALLBACK_FLAG_ABSENT)
 
 
 def test_null_reason_is_empty_string():
