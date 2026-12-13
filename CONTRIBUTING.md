@@ -36,7 +36,29 @@ make pull-models     # pulls the 4 default generators (phi4-mini, mistral:7b, ge
 uv venv --python <path-to-python.org-or-Store-python3.12> back/.venv
 cd back && uv sync --frozen --all-packages
 ```
-Alternatively, unset `SSLKEYLOGFILE` for your shell. The containers are not affected.
+Alternatively, unset `SSLKEYLOGFILE` for your shell. Running containers are not affected; building the images can be (next section).
+
+
+### Building images behind a TLS-inspecting antivirus
+
+Some antivirus suites (Norton 360, and Avast / AVG, which share its engine) and corporate proxies inspect HTTPS by re-signing it with their own root certificate. Your host trusts that root; a Linux container does not. Symptom: building a backend image fails at `uv sync` with `Failed to download …` / `client error (Connect)`, and in any container `urllib` reports `CERTIFICATE_VERIFY_FAILED … unable to get local issuer certificate`.
+
+The three backend Dockerfiles accept an optional build argument, `EXTRA_CA_CERT`: the PEM text of one extra root certificate. It is empty by default. When it is set, the certificate is trusted only by the `uv sync` step that downloads the dependencies. It is never added to the image's trust store at runtime. The value is visible in the image history (`docker history`), so pass the **public** root certificate only, never a private key.
+
+1. Export the root certificate (PowerShell; the subject depends on the product, here Norton):
+   ```powershell
+   $c = Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -match 'Norton Web/Mail Shield Root'
+   "-----BEGIN CERTIFICATE-----`n$([Convert]::ToBase64String($c.RawData, 'InsertLineBreaks'))`n-----END CERTIFICATE-----" | Out-File -Encoding ascii extra-ca.pem
+   ```
+   Keep `extra-ca.pem` outside the repository.
+2. Build with it (Git Bash), then start the stack as usual:
+   ```bash
+   docker compose --env-file infra/.env -f infra/docker-compose.yml build --build-arg EXTRA_CA_CERT="$(tr -d '\r' < extra-ca.pem)" evaluation llm-gateway observability
+   make dev
+   ```
+   A single image: `docker build --build-arg EXTRA_CA_CERT="$(tr -d '\r' < extra-ca.pem)" -f back/evaluation/Dockerfile back`.
+
+Without the argument, the images build exactly as before; CI builds them that way (job `images`). The frontend image is not covered.
 
 ---
 

@@ -14,8 +14,20 @@ COPY evaluation/pyproject.toml ./evaluation/pyproject.toml
 COPY observability/pyproject.toml ./observability/pyproject.toml
 COPY govllm-core/pyproject.toml ./govllm-core/pyproject.toml
 
+# Optional extra root certificate (PEM text), for builds behind a TLS-inspecting
+# antivirus or proxy: see CONTRIBUTING, "Building images behind a TLS-inspecting
+# antivirus". Empty by default. Used only by this uv sync step, never added to the
+# image's trust store at runtime. The value shows in the image history: pass a
+# public certificate only.
+ARG EXTRA_CA_CERT=""
+
 # Install runtime deps for this service (from locked versions, no dev extras)
-RUN uv sync --frozen --package llm-gateway --no-dev --no-install-project
+RUN if [ -n "$EXTRA_CA_CERT" ]; then \
+        printf '%s\n' "$EXTRA_CA_CERT" | cat /etc/ssl/certs/ca-certificates.crt - > /tmp/ca-bundle.pem \
+        && export SSL_CERT_FILE=/tmp/ca-bundle.pem; \
+    fi \
+    && uv sync --frozen --package llm-gateway --no-dev --no-install-project \
+    && rm -f /tmp/ca-bundle.pem
 
 # Copy service source (invalidates only this layer on code changes)
 COPY llm-gateway/ .
