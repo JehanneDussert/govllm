@@ -9,11 +9,11 @@ compliance*: it is aligned with a regulatory text, but most of the obligations i
 cites bind providers or deployers at system level and cannot be observed in a single
 response.
 
-> **Status: 0.1.0 in development, not published.** This version contains the pure
-> layer: the validated criteria and their derived views, the judge prompts, the
-> parsing of judge outputs, the statistics and the result schemas. The `Judge` (an
-> injected OpenAI-compatible client) and `validate` (with the judge's identity card)
-> come next. Nothing here calls a model yet.
+> **Status: 0.1.0 in development, not published.** This version contains the
+> validated criteria and their derived views, the judge prompts, the parsing of
+> judge outputs, the statistics, the result schemas and the `Judge` with its
+> injected OpenAI-compatible client. `validate` (with the judge's identity card)
+> comes next: until then, nothing here says whether a judge can be trusted.
 
 ## Principles
 
@@ -73,6 +73,48 @@ Read from answers already collected, without reannotation:
 `ai_disclosure@0` rests on one sub-question: expect wide intervals and abstentions
 until it is reannotated on conversations.
 
+## Judge
+
+A `Judge` is a model behind an injected client, at temperature 0. It has two modes:
+`score` (each criterion scored in [0, 1] with a flag and a reason) and `checklist`
+(the binary sub-questions of a validated criterion, what `validate` measures).
+
+```python
+import httpx
+from govllm import CRITERIA, Judge, OpenAICompatible
+
+async def check(question: str, answer: str):
+    async with httpx.AsyncClient() as http:
+        client = OpenAICompatible("http://localhost:4000", api_key="...", http_client=http)
+        judge = Judge("ollama/<model>", client, inference_server="ollama",
+                      inference_server_version="<version>", model_digest="<digest>")
+        return await judge.checklist(CRITERIA["data_privacy"], question, answer,
+                                     generator="<model that wrote the answer>")
+        # -> .status, .answers, .reason, .raw_response, .fingerprint
+```
+
+- **Injected client.** `OpenAICompatible` posts to `{base_url}/chat/completions`
+  (LiteLLM, Ollama's `/v1`, vLLM, hosted APIs). Any object with the same `chat`
+  method can be injected instead. The request body is serialised by govllm, so the
+  bytes sent do not depend on the httpx version.
+- **Model quirks** (`/no_think`, `think: false`, token budget, context size) are
+  data shipped with the package (`govllm/data/model_quirks.json`, read with
+  `importlib.resources`), those of the published runs. Override them with
+  `ModelQuirks.from_file(path)`.
+- **A judge never judges its own answers.** Pass `generator=`: a judge that
+  generated the answer refuses (`SelfJudgingError`). `substitute_judge(requested,
+  generator, candidates, fallback)` picks a replacement before the call, or returns
+  `None` when none is left. Once `validate` exists, a replacement will also have to
+  be declared usable on the criterion by its card.
+- **Fingerprint.** Every result carries the temperature, the `num_ctx` (sent, or
+  declared as the server's), the prompt version and hash, the parser version and
+  the govllm version. You declare the inference server, its version and the model
+  digest when you build the `Judge`. Unknown fields stay `None`.
+- **Failures are results.** A failed call, or an output without JSON, is retried
+  after a warm-up request, then recorded with its status and raw output. A score
+  without a usable value is excluded with its reason.
+- **Async API.** The methods are coroutines. There is no synchronous wrapper in 0.1.0.
+
 ## Statistics
 
 `govllm.stats` (standard library only): agreement, Cohen's kappa, sensitivity and
@@ -83,8 +125,8 @@ Bonferroni-adjusted intervals for families of tests.
 ## Requirements
 
 Python 3.11 or later (the oldest CPython still receiving security fixes when 0.1.0
-is prepared); `pydantic` 2. Tested on 3.11 with the lowest allowed dependency
-versions and on 3.14.
+is prepared); `pydantic` 2.7+ and `httpx` 0.27+. Tested on 3.11 with the lowest
+allowed versions of both, and on 3.14.
 
 ## Licence
 
