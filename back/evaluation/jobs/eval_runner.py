@@ -30,6 +30,16 @@ def self_judged_criteria(judge_of: dict[str, str], generator: str) -> list[str]:
 SELF_JUDGING_REASON = "judge is the generator of the answer"
 
 
+def substitution_reason(used: str | None, candidates: list[str], fallback: str) -> str:
+    """Why a judge was replaced, and by what kind of judge."""
+    if used is None:
+        return (SELF_JUDGING_REASON + "; no other judge in the effective panel and "
+                "the fallback judge is the generator too")
+    if used in candidates:
+        return SELF_JUDGING_REASON + "; replaced by another judge of the effective panel"
+    return SELF_JUDGING_REASON + "; no other judge in the effective panel, fallback judge used"
+
+
 def plan_dispatch(
     config: JudgeConfig,
     active_criteria: list[JudgeCriterion],
@@ -42,8 +52,9 @@ def plan_dispatch(
     (system prompt = use case prompt + member persona), the global judge_model takes
     the criteria no member covers. No panel: judge_model takes everything.
     A judge that is the generator is replaced by another judge of the effective
-    panel (substitute_judge); if there is none, its criteria are not scored. Both
-    cases are returned as JudgeSubstitution records (#36).
+    panel (substitute_judge), else by config.fallback_judge_model; if that is the
+    generator too, its criteria are not scored. Every case is returned as a
+    JudgeSubstitution record (#36).
 
     Returns ([(criteria, judge_model, system_prompt), ...], substitutions).
     """
@@ -74,15 +85,16 @@ def plan_dispatch(
     plan: list[tuple[list[JudgeCriterion], str, str | None]] = []
     substitutions: list[JudgeSubstitution] = []
     for crits, judge_model, sys_prompt in wanted:
-        used = substitute_judge(judge_model, generator, candidates)
+        used = substitute_judge(
+            judge_model, generator, candidates, config.fallback_judge_model
+        )
         if used != judge_model:
             substitutions.append(
                 JudgeSubstitution(
                     criteria=[c.id for c in crits],
                     requested_judge=judge_model,
                     used_judge=used,
-                    reason=SELF_JUDGING_REASON
-                    + ("" if used else "; no other judge in the effective panel"),
+                    reason=substitution_reason(used, candidates, config.fallback_judge_model),
                 )
             )
         if used is not None:
