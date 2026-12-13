@@ -718,6 +718,16 @@ onMounted(async () => {
               {{ m.replace('ollama/', '') }}
             </option>
           </select>
+          <div class="section-desc">
+            Fallback judge: scores an answer when its generator is the judge and no other judge of
+            the effective panel is available. If the fallback is the generator too, those criteria
+            are not scored.
+          </div>
+          <select v-model="store.config.fallback_judge_model" class="field-select">
+            <option v-for="m in availableModels" :key="m" :value="m">
+              {{ m.replace('ollama/', '') }}
+            </option>
+          </select>
         </section>
 
         <section class="settings-section">
