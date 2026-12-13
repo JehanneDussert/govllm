@@ -218,6 +218,7 @@ async def evaluate_candidate_window(window: CandidateWindow) -> dict:
             prompt,
             config.judge_model,
             expected_qids=list(IDENTITY_CHECKLIST_QUESTIONS[criterion]),
+            criterion_id=criterion,
         )
         ok = call.status == STATUS_OK
         # An unusable judge answer is reported as such (score None, status set)

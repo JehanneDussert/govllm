@@ -5,7 +5,6 @@ import json
 
 import httpx
 import pytest
-from repo_paths import REPO
 
 import govllm
 from govllm import (
@@ -47,13 +46,6 @@ def run(coro):
 
 
 # ── quirks ───────────────────────────────────────────────────────────────────
-
-
-def test_packaged_quirks_are_the_application_ones():
-    app = REPO / "back" / "evaluation" / "model_quirks.json"
-    if not app.exists():
-        pytest.skip("needs the repository checkout")
-    assert ModelQuirks.default() == ModelQuirks.from_file(app)
 
 
 def test_quirks_override_from_file(tmp_path):
@@ -200,3 +192,19 @@ def test_client_without_key_sends_no_authorization():
     assert run(go()).content == "ok"
     assert "authorization" not in seen[0].headers
     assert str(seen[0].url) == "http://s.invalid/v1/chat/completions"
+
+
+def test_checklist_with_prompt_uses_the_callers_message():
+    two = json.dumps({"answers": {"q1": True, "q2": False}, "reason": "r"})
+    client = ScriptedClient(ok(two))
+    judge = Judge("ollama/m", client)
+    r = run(judge.checklist_with_prompt("MY CHECKLIST", "scope_conformity", ["q1", "q2"],
+                                        question_order="original"))
+    assert r.status == "ok" and r.answers == {"q1": True, "q2": False}
+    assert r.criterion_id == "scope_conformity"
+    assert r.fingerprint.prompt_version is None
+    _, messages, _, _ = client.calls[0]
+    assert messages[1]["content"] == "MY CHECKLIST"
+    assert messages[0]["content"] == govllm.prompts.CHECKLIST_SYSTEM_PROMPT
+    with pytest.raises(SelfJudgingError):
+        run(judge.checklist_with_prompt("x", "c", ["q1"], generator="m"))

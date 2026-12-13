@@ -120,7 +120,7 @@ def mock_litellm(reply: Callable[[dict], str]) -> Iterator[list[dict]]:
         base_url=BASE_URL,
         api_key=API_KEY,
         client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-        quirks=judge.ModelQuirks.from_file(),
+        quirks=judge.ModelQuirks.default(),
     )
     previous = judge.configure_engine(engine)
     try:

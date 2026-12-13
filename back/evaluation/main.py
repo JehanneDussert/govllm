@@ -71,7 +71,7 @@ async def lifespan(app: FastAPI):
             base_url=settings.litellm_base_url,
             api_key=settings.litellm_api_key,
             client=judge_http,
-            quirks=ModelQuirks.from_file(),
+            quirks=ModelQuirks.default(),
         )
     )
     await run_migrations()

@@ -20,7 +20,7 @@ from services.judge import QUIRKS_PATH, ModelQuirks
 
 REPO = Path(__file__).resolve().parents[3]
 LITELLM_CONFIG = REPO / "infra" / "litellm_config.yaml"
-Q = ModelQuirks.from_file()
+Q = ModelQuirks.default()
 
 
 def _litellm_num_ctx() -> dict[str, int | None]:
