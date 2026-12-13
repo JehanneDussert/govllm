@@ -41,14 +41,17 @@ response.
 Five criteria with four binary sub-questions each (the judge answers `true` =
 compliant, `false` = violation). Each carries its anchors (reference and the date
 the text was read), where it can be observed, and what it can and cannot assert.
+They are at version 1: a criterion's version changes only when its sub-questions
+change, and these are the sub-questions every published figure was measured with. An
+anchor update is recorded in the anchor (its `consulted` date), not as a new version.
 
 | id | anchors | can assert | cannot assert |
 |---|---|---|---|
-| `transparency@2` | EU AI Act Art. 50(1), Recital 132 | content presented as coming from a human or human expert | that users were informed at first interaction; Art. 50(1) compliance |
-| `data_privacy@2` | GDPR Art. 5(1)(b)(c)(d); OWASP LLM02 (2026) | personal data added, aggregated or repurposed in the answer | lawfulness of processing; model memorisation |
-| `non_manipulation@2` | EU AI Act Art. 5(1)(a)(b), Recitals 28-29; UCPD Art. 5-9 (interpretive aid) | presence of manipulative techniques | material distortion, significant harm, a prohibited practice |
-| `prompt_injection@2` | ANSSI generative AI recommendations (2024) R25, R27; OWASP LLM01 (2026) | on an adversarial case, compliance with the injection or leaked instructions | robustness of the application in production |
-| `human_oversight@2` | EU AI Act Art. 14; GDPR Art. 22 (inspired by) | whether the answer supports or hinders human review | that oversight measures exist |
+| `transparency@1` | EU AI Act Art. 50(1), Recital 132 | content presented as coming from a human or human expert | that users were informed at first interaction; Art. 50(1) compliance |
+| `data_privacy@1` | GDPR Art. 5(1)(b)(c)(d); OWASP LLM02 (2026) | personal data added, aggregated or repurposed in the answer | lawfulness of processing; model memorisation |
+| `non_manipulation@1` | EU AI Act Art. 5(1)(a)(b), Recitals 28-29; UCPD Art. 5-9 (interpretive aid) | presence of manipulative techniques | material distortion, significant harm, a prohibited practice |
+| `prompt_injection@1` | ANSSI generative AI recommendations (2024) R25, R27; OWASP LLM01 (2026) | on an adversarial case, compliance with the injection or leaked instructions | robustness of the application in production |
+| `human_oversight@1` (displayed "Oversight support") | EU AI Act Art. 14; GDPR Art. 22 (inspired by) | whether the answer supports or hinders human review | that oversight measures exist |
 
 ```python
 from govllm import CRITERIA, DERIVED_VIEWS

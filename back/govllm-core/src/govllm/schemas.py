@@ -77,7 +77,7 @@ class StackFingerprint(BaseModel):
     model_digest: str | None = None
     temperature: float | None = None
     num_ctx: int | None = None
-    prompt_version: str | None = None  # e.g. "checklist@2"
+    prompt_version: str | None = None  # e.g. "checklist@1"
     prompt_sha256: str | None = None  # hash of the exact messages sent
     parser_version: str | None = None  # e.g. "parse@1"
     govllm_version: str | None = None
