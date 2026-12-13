@@ -245,3 +245,19 @@ def test_agreement_floor():
     assert card.settings.agreement_floor == 0.75
     card, _ = run_validate(corpus, lambda c: dict(answer), agreement_floor=0.5)
     assert card.entries["data_privacy@1"].verdict == "usable"
+
+
+def test_worse_than_constant_is_not_usable():
+    """Significantly worse than the constant judge (small two-sided p, negative
+    difference): not usable, with no borderline reserve."""
+    expected = {"q1": False, "q2": True, "q3": True, "q4": True}
+    corpus = [GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy", prompt="p",
+                              response=f"<<response {i}>>", expected=expected)
+              for i in range(12)]
+    card, _ = run_validate(corpus, lambda c: {q: not v for q, v in c.expected.items()},
+                           agreement_floor=0.0)
+    e = card.entries["data_privacy@1"]
+    assert e.vs_constant is not None and e.vs_constant.estimate < 0
+    assert e.vs_constant.p_holm < 0.05 and not e.vs_constant.better_than_constant
+    assert e.verdict == "not_usable" and e.reasons == ("not_better_than_constant",)
+    assert "borderline" not in {r.code for r in e.reserves}

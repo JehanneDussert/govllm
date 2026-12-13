@@ -15,7 +15,9 @@ Rules (those of scripts/test_retest.py, the source of the published figures):
   validated criteria, and the derived views (subsets of a criterion's sub-questions,
   so not independent of it);
 - the verdict is "usable" only if the judge beats the constant judge in its family
-  and its agreement reaches the floor (0.75 by default, the RELIABLE threshold of
+  (positive difference, Holm-adjusted p below alpha: the Holm p decides, the
+  Bonferroni CI reports the magnitude; a CI that touches or crosses 0 adds the
+  reserve "borderline") and its agreement reaches the floor (0.75 by default, the RELIABLE threshold of
   scripts/judge_reliability.py);
 - unusable calls are never dropped silently: they are counted (usable rate) and the
   worst case (unusable = disagreement) is reported.
@@ -35,6 +37,7 @@ from . import stats
 from ._version import __version__
 from .card import (
     REASON_BELOW_FLOOR,
+    RESERVE_BORDERLINE,
     REASON_NO_USABLE_ANSWER,
     REASON_NOT_BETTER,
     CardEntry,
@@ -279,7 +282,9 @@ def build_card(
         reasons: list[str] = []
         if m.vs_constant is not None:
             t, adj = m.vs_constant, adjusted[spec.ref]
-            better = adj.p_holm < alpha and adj.ci_bonferroni[0] > 0
+            # The Holm p decides (two-sided, so the difference must also be positive);
+            # the Bonferroni CI reports the magnitude and flags a borderline decision.
+            better = t.estimate > 0 and adj.p_holm < alpha
             vs = ConstantComparison(
                 constant_agreement=m.constant, estimate=t.estimate, ci95=t.ci95,
                 p_two_sided=t.p_two_sided_vs_0, p_holm=adj.p_holm,
@@ -301,7 +306,7 @@ def build_card(
             sensitivity=m.sensitivity, specificity=m.specificity, exact=m.exact,
             vs_constant=vs, verdict="not_usable" if reasons else "usable",
             reasons=tuple(reasons),
-            reserves=_reserves(spec, m, usable_rate, min_usable, annotators),
+            reserves=_borderline(vs) + _reserves(spec, m, usable_rate, min_usable, annotators),
         )
 
     stack, varied = _stack(all_results)
@@ -321,6 +326,17 @@ def build_card(
         families=families,
         entries=entries,
     )
+
+
+def _borderline(vs: ConstantComparison | None) -> tuple[Reserve, ...]:
+    """Beats the constant judge by its Holm p, but the Bonferroni CI reaches 0."""
+    if vs is None or not vs.better_than_constant or vs.ci_bonferroni[0] > 0:
+        return ()
+    lo, hi = vs.ci_bonferroni
+    how = "touches" if lo == 0 else "crosses"
+    return (Reserve(code=RESERVE_BORDERLINE,
+                    detail=f"adjusted interval {how} 0 (Bonferroni CI of the difference "
+                    f"[{100 * lo:+.1f}, {100 * hi:+.1f}] points, Holm p {vs.p_holm:.4f})"),)
 
 
 def _reserves(spec: _Spec, m: _Measured, usable_rate: float | None, min_usable: float,

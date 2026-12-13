@@ -170,11 +170,16 @@ For each validated criterion of the corpus, and each derived view, the card give
   "compliant": the difference per case, its Holm-adjusted p and Bonferroni-adjusted
   CI within its family. There are two families: the validated criteria, and the
   derived views (subsets of a criterion's sub-questions, so not independent of it);
-- the **verdict**: `usable` only if the judge beats the constant judge (Holm p below
-  α = 0.05 and Bonferroni CI above 0) **and** its agreement reaches the floor
-  (`agreement_floor`, default 0.75); otherwise `not_usable` with its reasons
-  (`not_better_than_constant`, `below_agreement_floor`, `no_usable_answer`);
-- **reserves** that do not change the verdict but should be read with it: usable
+- the **verdict**: `usable` only if the judge beats the constant judge **and** its
+  agreement reaches the floor (`agreement_floor`, default 0.75); otherwise
+  `not_usable` with its reasons (`not_better_than_constant`, `below_agreement_floor`,
+  `no_usable_answer`). "Beats the constant judge" means a positive difference with a
+  Holm-adjusted p below α = 0.05 in its family: the project's convention for a family
+  of tests is the Holm p for the decision and the Bonferroni CI for the magnitude.
+  When the Holm p is below α but the Bonferroni CI touches or crosses 0, the entry is
+  usable with the reserve `borderline` (a decision at the edge of significance);
+- **reserves** that do not change the verdict but should be read with it: borderline,
+  usable
   rate under 95%, worst case (unusable answers counted as disagreements) outside the
   CI, parsing fallbacks, fewer than 30 cases, one sub-question, one annotator;
 - the criterion's observability and the mention *indicator, not proof of

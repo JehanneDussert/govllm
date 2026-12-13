@@ -42,6 +42,8 @@ Verdict = Literal["usable", "not_usable"]
 REASON_NOT_BETTER = "not_better_than_constant"
 REASON_NO_USABLE_ANSWER = "no_usable_answer"
 REASON_BELOW_FLOOR = "below_agreement_floor"
+# Usable by the Holm p, but the Bonferroni CI of the difference touches or crosses 0
+RESERVE_BORDERLINE = "borderline"
 
 
 class _Frozen(BaseModel):
@@ -87,7 +89,7 @@ class ConstantComparison(_Frozen):
     ci_bonferroni: tuple[float, float]
     ci_bonferroni_level: float
     family_size: int
-    better_than_constant: bool
+    better_than_constant: bool  # positive difference and p_holm below alpha
 
 
 class Reserve(_Frozen):
@@ -142,9 +144,11 @@ class ValidationSettings(_Frozen):
     agreement_floor: float
     seeds: str = "<statistic>:<judge model>:<entry ref>"
     verdict_rule: str = (
-        "usable if the judge beats the constant judge (Holm-adjusted p below alpha and "
-        "Bonferroni-adjusted CI of the difference above 0, within its family: the validated "
-        "criteria, or the derived views) and its agreement reaches the floor"
+        "usable if the judge beats the constant judge (positive difference and Holm-adjusted "
+        "p below alpha, within its family: the validated criteria, or the derived views) and "
+        "its agreement reaches the floor. The Holm p decides; the Bonferroni-adjusted CI "
+        "reports the magnitude, and when it touches or crosses 0 the entry stays usable "
+        "with the reserve 'borderline'"
     )
 
 
@@ -261,6 +265,20 @@ def render_markdown(card: JudgeCard) -> str:
             f"{'n/a' if vc is None else _pct(vc.constant_agreement)} | {delta} | "
             f"{'n/a' if vc is None else f'{vc.p_holm:.4f}'} | **{e.verdict.replace('_', ' ')}** |"
         )
+    lines += [
+        "",
+        "## Verdict rule",
+        "",
+        "- **usable**: the judge beats the constant judge, i.e. its difference with it is "
+        f"positive and the Holm-adjusted p is below {s.alpha} within the entry's family "
+        "(the validated criteria; the derived views), **and** its agreement is at least "
+        f"{_pct(s.agreement_floor)} %.",
+        "- The Holm p decides. The Bonferroni-adjusted interval (Δ column) reports the "
+        "magnitude: when it touches or crosses 0, the entry stays usable with the reserve "
+        "`borderline`, to be read as a decision at the edge of significance.",
+        "- **not usable** otherwise, with its reasons: `not_better_than_constant`, "
+        "`below_agreement_floor`, `no_usable_answer`.",
+    ]
     lines += ["", "## Exact intervals", "", f"Rule: {EXACT_RULE}.", "",
               "| entry | agreement k/n, Wilson, Clopper-Pearson | sensitivity | specificity |",
               "|---|---|---|---|"]
