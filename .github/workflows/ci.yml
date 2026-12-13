@@ -74,3 +74,19 @@ jobs:
         run: |
           "$RUNNER_TEMP/venv/bin/python" -c "import govllm; assert 'site-packages' in govllm.__file__, govllm.__file__"
           "$RUNNER_TEMP/venv/bin/python" -m pytest tests -q -p no:cacheprovider -W error
+
+  # The three backend images, built as in deployment (build context back/), not
+  # pushed: a workspace member missing from a Dockerfile, or a lock that no longer
+  # resolves, fails here instead of at the next deployment.
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [evaluation, llm-gateway, observability]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the ${{ matrix.service }} image (no push)
+        run: docker build -f back/${{ matrix.service }}/Dockerfile -t govllm-ci/${{ matrix.service }}:check back
+      - name: The service's dependencies import in the image
+        run: docker run --rm govllm-ci/${{ matrix.service }}:check python -c "import fastapi, shared.schemas"
