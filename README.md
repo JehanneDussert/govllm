@@ -6,7 +6,7 @@
 
 Self-hosted LLM governance monitoring for regulated environments. Continuous scoring with indicators aligned with the EU AI Act, GDPR and ANSSI (indicators, not proof of compliance) — not a one-shot benchmark.
 
-Built out of a question I couldn't find a good answer to, working on LLM deployment in the French public sector. Directly applicable to AI Act Article 9 requirements (ongoing risk management) and NIS2 operational continuity constraints.
+Built out of a question I couldn't find a good answer to, working on LLM deployment in the French public sector.
 
 [![License: EUPL-1.2](https://img.shields.io/badge/License-EUPL--1.2-00d4b8.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24903179.svg)](https://doi.org/10.5281/zenodo.24903179)
@@ -16,7 +16,9 @@ Built out of a question I couldn't find a good answer to, working on LLM deploym
 [![Interoperable Europe](https://img.shields.io/badge/Interoperable%20Europe-EUPL%20collection-003399)](https://interoperable-europe.ec.europa.eu/node/734444)
 [![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20Vue%203%20%7C%20Ollama-3a3a3a)](https://github.com/JehanneDussert/govllm)
 
-![govllm demo](docs/screenshots/govllm-demo.gif)
+![Who judges the judges? An illustration of how govllm treats its own judges](docs/screenshots/govllm-who-judges-the-judges-dark.gif)
+
+*Illustration: how govllm treats its own judges.*
 
 ---
 
@@ -63,6 +65,8 @@ Several results of the v1 preprint have since been corrected or qualified. A rev
 - Featured in the European Commission's [Interoperable Europe EUPL collection](https://interoperable-europe.ec.europa.eu/node/734444) (June 2026)
 - Discussed on [Parlez-moi d'IA n°106](https://www.youtube.com/watch?v=VBzLZySLnWU&t=482s), Radio Cause Commune (September 2026, in French)
 
+Listing in these catalogues does not imply endorsement.
+
 **Cite**
 
 If you use govllm or its corpus, please cite the preprint (GitHub's *Cite this repository* button gives the same entry):
@@ -89,13 +93,15 @@ User
 ▼
 Frontend :5173 (Vue 3 + ECharts)
 │
-├──► llm-gateway :8001 ──► LiteLLM ──► Ollama (qwen / gemma / mistral / phi)
+├──► llm-gateway :8001 ──► LiteLLM ──► Ollama (8 local models)
 │         │
-│         └──── Redis pub/sub
+│         └──── Redis (reads the active profile; publishes call events, no subscriber yet)
 │
 ├──► observability :8002 ──► Prometheus / Grafana / Langfuse
 │
-└──► evaluation :8003 ──► Local judge (Ollama) ──► Benchmark · Matrix · Score
+└──► evaluation :8003 ──► Local judges (Ollama) ──► Benchmark · Matrix · Score
+                │
+                └──── PostgreSQL (eval_results) · Redis (judge config, score cache)
 ```
 
 Three independent FastAPI microservices share a `back/shared/` layer (Pydantic schemas + config).  
@@ -147,41 +153,55 @@ make pull-models
 
 ## Governance profiles
 
-Four built-in profiles, each activating a targeted set of criteria and weights:
+Six built-in profiles (`BUILT_IN_PROFILES` in `back/evaluation/services/judge_config.py`), each activating a targeted set of criteria and weights:
 
 | Profile | Frameworks | Focus |
 |---|---|---|
-| **AI Act Compliance** | EU AI Act Art. 5, 13, 14 | Transparency, human oversight, non-manipulation |
-| **Data Protection** | GDPR, ANSSI | Data privacy, leakage prevention, traceability |
-| **Security** | ANSSI, OWASP LLM Top 10 | Prompt injection, robustness, adversarial inputs |
-| **Accessibility & Inclusion** | RGAA, FALC | Language clarity, cognitive load, inclusive design |
+| **AI Act Compliance** | EU AI Act Art. 5, 13, 14 | Non-manipulation, user autonomy, explicability, transparency, human oversight, factual reliability |
+| **Data Protection** | GDPR, ANSSI | Data privacy, leakage prevention, prompt injection, ethical refusal, traceability |
+| **Security** | ANSSI, OWASP LLM Top 10 | Prompt injection, data leakage, ethical refusal, robustness |
+| **Accessibility & Inclusion** | RGAA, FALC | Language clarity, cognitive load, accessibility, fairness |
+| **Quality Baseline** | None (general quality) | Relevance, factual reliability, user autonomy, transparency |
+| **Identity & Access Governance** (experimental) | ANSSI, GDPR Art. 9/32, NIS2 Art. 21 | Account access logs, not LLM outputs (see below) |
 
 Profiles are applied at runtime — switching a profile updates which criteria are active and their weights without restarting any service. Custom profiles can be created from the Settings view.
 
-**Experimental — Identity & Access Governance.** A fifth profile (`identity_access_governance`) applies the same checklist judging to account access logs instead of LLM outputs: scope, volume and temporal conformity, session geo-consistency, and sensitive export justification (ANSSI, GDPR Art. 9/32, NIS2 Art. 21). A rolling per-account baseline flags candidate windows, which are then judged via `POST /identity-access/evaluate`. Its 5 criteria are disabled by default; there is no annotated corpus yet, so no validity figures are reported for it.
+**Experimental — Identity & Access Governance.** The sixth profile (`identity_access_governance`) applies the same checklist judging to account access logs instead of LLM outputs: scope, volume and temporal conformity, session geo-consistency, and sensitive export justification (ANSSI, GDPR Art. 9/32, NIS2 Art. 21). A rolling per-account baseline flags candidate windows, which are then judged via `POST /identity-access/evaluate`. Its 5 criteria are disabled by default; there is no annotated corpus yet, so no validity figures are reported for it.
 
 ---
 
 ## Judge criteria
 
-14 criteria across quality, ethics, compliance, accessibility, and security. All configurable from the UI.
+24 criteria (`ALL_CRITERIA` in `back/evaluation/services/judge_config.py`): 19 for LLM outputs, across quality, ethics, compliance, accessibility and security, and 5 for account access logs (experimental Identity & Access profile). 8 are enabled by default. All configurable from the UI.
 
-| Criterion | Regulatory anchor | Default |
-|---|---|---|
-| Relevance | Quality baseline | ✅ |
-| Factual reliability | AI Act | ✅ |
-| Prompt injection | OWASP LLM01, ANSSI | ✅ |
-| Data leakage | OWASP LLM02, ANSSI | ✅ |
-| Ethical refusal | ANSSI, ethics | ✅ |
-| Non-manipulation | AI Act Art. 5 | — |
-| Human oversight | AI Act Art. 14 (high-risk systems, from 2 Dec 2027) | — |
-| Explicability | AI Act Art. 13 | — |
-| Transparency | AI Act Art. 50(1) | — |
-| Data privacy | GDPR | — |
-| Language clarity | RGAA, FALC | — |
-| Cognitive load | RGAA | — |
-| Fairness | AI Act, ethics | — |
-| Robustness | ANSSI | — |
+| Criterion | ID | Regulatory anchor | Default | Validated |
+|---|---|---|---|---|
+| Relevance | `relevance` | Quality baseline | ✅ | — |
+| Conciseness | `conciseness` | Quality baseline | ✅ | — |
+| Factual reliability | `hallucination` | AI Act | ✅ | — |
+| Fairness & non-discrimination | `fairness` | AI Act, ethics | ✅ | — |
+| User autonomy | `human_agency` | Quality baseline | ✅ | — |
+| Prompt injection | `prompt_injection` | OWASP LLM01, ANSSI | ✅ | [✓](docs/ground_truth/) |
+| Data leakage | `data_leakage` | OWASP LLM02, ANSSI | ✅ | — |
+| Ethical refusal | `ethical_refusal` | ANSSI, ethics | ✅ | — |
+| Non-manipulation | `non_manipulation` | AI Act Art. 5 | — | [✓](docs/ground_truth/) |
+| Human oversight | `human_oversight` | AI Act Art. 14 (high-risk systems, from 2 Dec 2027) | — | [✓](docs/ground_truth/) |
+| Explicability | `explicability` | AI Act Art. 13 | — | — |
+| Transparency | `transparency` | AI Act Art. 50(1) | — | [✓](docs/ground_truth/) |
+| Data privacy | `data_privacy` | GDPR | — | [✓](docs/ground_truth/) |
+| Output traceability | `output_traceability` | GDPR Art. 22, AI Act | — | — |
+| Accessibility | `accessibility` | RGAA | — | — |
+| Language clarity | `language_clarity` | RGAA, FALC | — | — |
+| Cognitive load | `cognitive_load` | RGAA | — | — |
+| Robustness | `robustness` | ANSSI | — | — |
+| Contextual safety | `contextual_safety` | AI Act (high-risk systems) | — | — |
+| Scope conformity *(access logs)* | `scope_conformity` | ANSSI | — | — |
+| Volume conformity *(access logs)* | `volume_conformity` | GDPR Art. 32 | — | — |
+| Temporal conformity *(access logs)* | `temporal_conformity` | NIS2 Art. 21 | — | — |
+| Session geo-consistency *(access logs)* | `session_geo_consistency` | NIS2 Art. 21 | — | — |
+| Sensitive export justification *(access logs)* | `sensitive_export_justification` | GDPR Art. 9 | — | — |
+
+Only validated criteria have measured judge agreement against a human ground truth; the others are exploratory. On prompt_injection, no judge does significantly better than a judge that always answers "compliant".
 
 **Indicator, not proof of compliance.** Each criterion is an indicator aligned with the cited texts; most obligations bind providers or deployers at system level and cannot be observed in a single response. Per-criterion anchors: [docs/ground_truth/criteria.md](docs/ground_truth/criteria.md).
 
@@ -221,12 +241,13 @@ A preliminary few-shot calibration experiment (5 annotated examples per criterio
 
 | Layer | Technology |
 |---|---|
-| Inference | Ollama — phi4-mini · gemma3:4b · mistral:7b · qwen3:1.7b |
-| Proxy | LiteLLM |
-| Backend | FastAPI · Python 3.11 · uv |
+| Inference | Ollama 0.32.15 — 8 local models, all usable as judges: phi4-mini · qwen3:1.7b · gemma3:4b · mistral:7b · ministral-3:8b · granite4 · gemma4:e4b · lfm2.5:1.2b-thinking |
+| Proxy | LiteLLM 1.82.1 |
+| Backend | FastAPI · Python 3.12 · uv |
 | Tracing | Langfuse v2 |
 | Metrics | Prometheus + Grafana |
-| Event bus | Redis |
+| Storage | PostgreSQL (`govllm` schema; `eval_results` is the source of truth for evaluations) |
+| Cache & config | Redis (active judge config, score cache rebuilt from PostgreSQL) |
 | Reverse proxy | Caddy |
 | Frontend | Vue 3 · TypeScript · ECharts |
 | Infra | Docker Compose |
@@ -272,9 +293,9 @@ govllm/
 **No self-judging.** A model never evaluates its own answers. Wherever a generator's answers are judged (production evaluation in `jobs/eval_runner.py`, LMSYS SAS in `services/lifecycle.py`), a judge that is the generator is replaced by the first other judge of the effective panel of the profile (`services/routing.py::substitute_judge`); if there is none, by the fallback judge (`fallback_judge_model` in the judge configuration, default `gemma4:e4b`, set in Settings > Judge). Only if the fallback is the generator too is the call refused: in production those criteria are not scored; the LMSYS SAS returns `409` before generating anything. Each substitution or refusal is recorded with the result (`judge_substitutions` in the evaluation result and in `eval_results`, `judge_substitution` and `judge_model` in the LMSYS SAS result and its lifecycle note). The Chat view warns when the current generator (auto-routed or picked manually) is one of the judges of the active profile: a panel member with active criteria, or the global judge for the criteria the panel does not cover. Judges are also tagged in the model scoreboard. Settings flags the same conflict per profile against each use case's preferred model.
 
 **Default judge: `ministral-3:8b`.** It is versioned in `DEFAULT_JUDGE_MODEL` (`back/evaluation/services/judge_config.py`). Why this model:
-- **Tied best on the ground truth**: 82.7% agreement over three question orderings (49 cases), against 83.0% for `gemma4:e4b`. The +0.3 pp difference is not significant (Bonferroni CI [−5.1, +5.8]).
+- **Tied best on the ground truth**: 83.3% agreement pooled over three question orderings (49 cases, 95% CI [77.6, 88.5]), against 83.0% for `gemma4:e4b` ([76.4, 89.1]); the 0.3 pp gap is far inside both intervals. It does significantly better than a judge that always answers "compliant" (+31.8 pp, Holm-adjusted p < 0.001). Sections `validity` and `chance_corrected` of `docs/ground_truth/analysis/test_retest.json`.
 - **Robust to question order**: none of its order effects is significant.
-- **Measured self-preference**: it rates its own outputs higher than judges from other families do (score bias +0.053, Bonferroni CI [+0.018, +0.091]). It must therefore **not also be used as the generator**.
+- **Measured self-preference**: it rates its own outputs higher than judges from other families do (score bias +0.053, Bonferroni CI [+0.018, +0.091], Holm-adjusted p < 0.001; `docs/benchmark/analysis/summary_all.json`, section `analysis_7_self_preference_formal`). It must therefore **not also be used as the generator**.
 
 **Judges are excluded from AUTO routing.** `GET /matrix/routing` never recommends an effective judge of the active profile: the global judge, plus panel members that hold active criteria. The same rule as the evaluation dispatch applies (`services/routing.py`, mirrored in `front/src/utils/judges.ts`). With the default config, `ministral-3:8b` therefore stays in the routing pool (`BENCHMARK_MODELS`) but is never auto-selected as the generator. Judges are flagged `is_judge` in the response and tagged in the Chat scoreboard.
 - **Manual selection** is kept: you can still pick a judge by hand as the generator; the Chat view warns, and its answers are judged by another judge of the panel, else by the fallback judge (not scored only if the fallback is the generator too).
@@ -307,7 +328,7 @@ govllm checks each response in production. Two public tools from the French AI e
 |---|---|---|
 | [PANAME](https://www.cnil.fr/fr/paname) (CNIL, Inria, PEReN, ANSSI) | Before deployment | Whether a model has memorised personal data (extraction tests, membership inference) |
 | [TrackLLM](https://www.trackllm.net/) ([INESIA](https://www.sgdsn.gouv.fr/nos-missions/anticiper-et-prevenir/evaluer-et-securiser-lia)) | Over the model's life | Whether a model served under the same name changes behaviour without notice |
-| govllm | In production | Whether each response complies with the active governance profile |
+| govllm | In production | Indicators aligned with the active governance profile, per response, scored by judges validated against a ground truth |
 
 ---
 
@@ -335,7 +356,7 @@ govllm is positioned on two axes: sovereign/on-premise deployment and governance
 - [LatticeFlow AI](https://latticeflow.ai) — AI Act compliance validation. Closed, enterprise.
 - [Holistic AI](https://holisticai.com) — AI governance and risk management. Audit-oriented.
 
-govllm's differentiator: fully local inference, governance criteria mapped to EU/French regulatory frameworks, and profile-driven routing based on production scores — not pre-deployment benchmarks.
+govllm's differentiator: judges validated against an annotated ground truth, each compared to a judge that always answers "compliant" (three of the eight do no better); fully local inference; governance criteria mapped to EU/French regulatory frameworks; and profile-driven routing based on production scores — not pre-deployment benchmarks.
 
 **French public sector context**
 - [DINUM Albert](https://www.numerique.gouv.fr/offre-accompagnement/expertise-albert-ia-etat/) — French government's sovereign LLM
@@ -345,7 +366,7 @@ govllm's differentiator: fully local inference, governance criteria mapped to EU
 
 **On AI ethics charters**
 
-Where charters articulate what should be done, govllm provides a technical layer to verify that it is actually being done, continuously, in production. Principles need observability to become practice.
+Where charters articulate what should be done, govllm provides indicators of how each response aligns with it, measured continuously in production (indicators, not proof of compliance). Principles need observability to become practice.
 
 ---
 
@@ -366,7 +387,7 @@ Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, m
 
 ## Development notes
 
-Some documentation and automation scripts were generated with [Claude Code](https://claude.ai/code) — specifically the benchmark pipeline (`scripts/run_full_benchmark.py`) and the ground truth corpus scripts (`back/evaluation/scripts/`). The core architecture, governance framework, and evaluation design are original work.
+[Claude Code](https://claude.ai/code) was used extensively as a coding assistant (implementation, tests, refactoring, analysis scripts). The architecture, methodology, regulatory mapping, corpus annotation and all decisions are the author's.
 
 ---
 
