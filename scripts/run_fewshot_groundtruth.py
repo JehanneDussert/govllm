@@ -58,7 +58,7 @@ ALL_JUDGES = [
 ]
 
 # Judge-model-specific call quirks — single source of truth, see
-# back/evaluation/model_quirks.json (also read by judge.py / groundtruth.py).
+# back/evaluation/model_quirks.json (also read by services/judge.py).
 _QUIRKS = json.loads((ROOT / "back" / "evaluation" / "model_quirks.json").read_text())
 _NO_THINK_MODELS = set(_QUIRKS["no_think_models"])
 _EXTENDED_TOKEN_MODELS = set(_QUIRKS["extended_token_models"])

@@ -282,6 +282,13 @@ class ModelQuirks:
         qwen3 ignores /no_think and enters thinking mode without think=False,
         generating thousands of <think> tokens. max_tokens is also broken for
         qwen3 via LiteLLM (returns empty content). Use think=False instead.
+
+        Deliberately no options.num_ctx for large_ctx_models here (#57): the context
+        comes from num_ctx in infra/litellm_config.yaml (8192), forwarded by
+        LiteLLM; checked on the isolated stack on 2026-12-13 (context_length 8192
+        for qwen3:1.7b and phi4-mini checklist calls). The test-retest runs used
+        these payloads. See "_checklist_mode" in model_quirks.json and
+        tests/test_checklist_quirks.py.
         """
         params: dict = {"temperature": 0.0}
         if judge_model in self.no_think_models:
