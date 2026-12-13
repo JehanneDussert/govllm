@@ -6,6 +6,8 @@ from datetime import datetime
 from uuid import UUID
 from pydantic import BaseModel
 
+from shared.schemas.evaluation import JudgeSubstitution
+
 
 # ── Input ─────────────────────────────────────────────────────
 
@@ -180,3 +182,6 @@ class SasLmsysResult(SasResult):
 
     prompts_tested: int
     criteria_breakdown: dict[str, float]  # criterion_id → avg score
+    judge_model: str  # judge actually used
+    # Set when the configured judge was the model under qualification (#36)
+    judge_substitution: JudgeSubstitution | None = None

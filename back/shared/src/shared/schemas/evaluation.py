@@ -11,6 +11,20 @@ class CriterionScore(BaseModel):
     reason: str = ""
 
 
+class JudgeSubstitution(BaseModel):
+    """A judge replaced because it generated the answer it was to judge.
+
+    A model never judges its own answers: the requested judge is replaced by
+    another judge of the effective panel (used_judge), or, when there is none,
+    the criteria are not scored (used_judge None, refusal).
+    """
+
+    criteria: list[str]
+    requested_judge: str
+    used_judge: str | None
+    reason: str
+
+
 class EvalResult(BaseModel):
     trace_id: str
     model: str
@@ -24,3 +38,5 @@ class EvalResult(BaseModel):
     # (Matrix rolling cache, routing, SAS) because of measured self-preference.
     self_judged: bool = False
     self_judged_criteria: list[str] = []
+    # Judges replaced (or refused) because they generated the answer (#36).
+    judge_substitutions: list[JudgeSubstitution] = []

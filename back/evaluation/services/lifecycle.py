@@ -14,7 +14,9 @@ from db.models import (
 )
 from services.judge_config import get_judge_config
 from services.judge import call_judge_score, build_judge_prompt, extract_json
+from services.routing import effective_judges, substitute_judge
 from services.scores import recent_scores
+from shared.schemas.evaluation import JudgeSubstitution
 from shared.config import get_evaluation_settings
 
 logger = logging.getLogger(__name__)
@@ -266,6 +268,36 @@ async def run_sas(model: str, profile_id: str | None = None) -> SasResult:
 # ── LMSYS SAS ─────────────────────────────────────────────────
 
 
+class SelfJudgingRefused(ValueError):
+    """No judge other than the model under qualification is available (#36)."""
+
+
+def sas_judge(config, model: str, profile_id: str | None) -> tuple[str, JudgeSubstitution | None]:
+    """Judge of an LMSYS-SAS run on `model`: the global judge, unless it is `model`.
+
+    Then another judge of the profile's effective panel (substitute_judge), recorded
+    as a JudgeSubstitution. Raises SelfJudgingRefused when there is none: the
+    qualification decision must not rest on self-judged scores.
+    """
+    candidates = effective_judges(config, profile_id)
+    used = substitute_judge(config.judge_model, model, candidates)
+    if used is None:
+        raise SelfJudgingRefused(
+            f"'{model}' is the global judge and no other judge is in the effective "
+            f"panel of profile '{profile_id}': a model cannot judge its own answers. "
+            "Set another judge_model or add a panel member, then retry."
+        )
+    if used == config.judge_model:
+        return used, None
+    return used, JudgeSubstitution(
+        criteria=[c.id for c in config.criteria if c.enabled],
+        requested_judge=config.judge_model,
+        used_judge=used,
+        reason="judge is the model under qualification",
+    )
+
+
+
 async def _call_model(model: str, prompt: str) -> str | None:
     """Call a model via LiteLLM for a non-streaming completion."""
     import httpx
@@ -304,6 +336,13 @@ async def run_sas_lmsys(
     threshold = config.score_threshold or 0.7
     active_profile = profile_id or config.active_profile_id
     active_criteria = [c for c in config.criteria if c.enabled]
+    # Before any generation: refuse early if only the model itself could judge.
+    judge_model, substitution = sas_judge(config, model, active_profile)
+    if substitution:
+        logger.warning(
+            f"[lmsys_sas] judge substitution — {config.judge_model} is the model under "
+            f"qualification, using {judge_model}"
+        )
 
     corpus = _load_corpus()
     import random
@@ -333,7 +372,7 @@ async def run_sas_lmsys(
             policy_rules=config.policy_rules,
             use_case_system_prompt=None,
         )
-        raw = await call_judge_score(judge_prompt, config.judge_model)
+        raw = await call_judge_score(judge_prompt, judge_model)
         if not raw:
             continue
         parsed = extract_json(raw)
@@ -389,7 +428,12 @@ async def run_sas_lmsys(
             "lmsys_sas",
             score=avg,
             profile_id=active_profile,
-            note=f"LMSYS-SAS: avg={avg} threshold={threshold} n={prompts_tested} → {decision}",
+            note=(
+                f"LMSYS-SAS: avg={avg} threshold={threshold} n={prompts_tested} → {decision}"
+                f"; judge={judge_model}"
+                + (f" (substituted for {config.judge_model}: model under qualification)"
+                   if substitution else "")
+            ),
         )
     logger.info(
         f"[lifecycle] LMSYS-SAS {model}: avg={avg} n={prompts_tested} → {new_zone}"
@@ -404,6 +448,8 @@ async def run_sas_lmsys(
         profile_id=active_profile,
         prompts_tested=prompts_tested,
         criteria_breakdown=criteria_breakdown,
+        judge_model=judge_model,
+        judge_substitution=substitution,
     )
 
 

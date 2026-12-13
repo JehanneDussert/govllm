@@ -325,9 +325,18 @@ export interface SasResult {
   profile_id: string | null
 }
 
+export interface JudgeSubstitution {
+  criteria: string[]
+  requested_judge: string
+  used_judge: string | null
+  reason: string
+}
+
 export interface SasLmsysResult extends SasResult {
   prompts_tested: number
   criteria_breakdown: Record<string, number>
+  judge_model: string
+  judge_substitution: JudgeSubstitution | null
 }
 
 export interface GroundTruthCase {

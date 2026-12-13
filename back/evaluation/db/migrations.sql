@@ -140,6 +140,10 @@ ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS restored_at   TIMESTAMPTZ;
 -- aggregates keep only the configured judges (JudgeConfig.aggregate_judges). NULL = unknown
 -- (rows written before this column; scripts/backfill_eval_judges.py fills them in).
 ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judges TEXT[];
+-- judge_substitutions: judges replaced (or refused, used_judge null) because they
+-- generated the answer they were to judge (#36, jobs/eval_runner.py::plan_dispatch).
+-- NULL = row written before this column.
+ALTER TABLE eval_results ADD COLUMN IF NOT EXISTS judge_substitutions JSONB;
 
 CREATE INDEX IF NOT EXISTS idx_eval_results_trace   ON eval_results(trace_id);
 CREATE INDEX IF NOT EXISTS idx_eval_results_model   ON eval_results(model, use_case_id);
