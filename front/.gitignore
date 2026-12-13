@@ -37,3 +37,6 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# vue-tsc emit next to the sources (src is TypeScript only; Vite would resolve .js before .ts)
+src/**/*.js
