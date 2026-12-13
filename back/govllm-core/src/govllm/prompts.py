@@ -14,8 +14,10 @@ from typing import Literal, Protocol
 
 from .criteria import Criterion
 
+# Version 1 of each: the templates as first committed, unchanged since (checked
+# against the history of services/judge.py and services/groundtruth.py).
 SCORE_PROMPT_VERSION = "score@1"
-CHECKLIST_PROMPT_VERSION = "checklist@2"
+CHECKLIST_PROMPT_VERSION = "checklist@1"
 
 QuestionOrder = Literal["original", "reversed", "permuted"]
 QUESTION_ORDERS: tuple[QuestionOrder, ...] = ("original", "reversed", "permuted")

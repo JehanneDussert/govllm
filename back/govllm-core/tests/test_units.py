@@ -50,14 +50,14 @@ def test_five_validated_criteria():
 
 
 def test_get_criterion_names_known_ids():
-    assert get_criterion("transparency").ref == "transparency@2"
+    assert get_criterion("transparency").ref == "transparency@1"
     with pytest.raises(KeyError, match="validated criteria"):
         get_criterion("relevance")
 
 
 def test_derived_views():
     ai, eh = DERIVED_VIEWS["ai_disclosure@0"], DERIVED_VIEWS["epistemic_honesty@0"]
-    assert ai.source == eh.source == "transparency@2" and ai.source_id == "transparency"
+    assert ai.source == eh.source == "transparency@1" and ai.source_id == "transparency"
     assert ai.question_ids == ("q1",) and eh.question_ids == ("q2", "q3", "q4")
     answers = {"q1": False, "q2": True, "q4": True}
     assert ai.select(answers) == {"q1": False}
