@@ -66,6 +66,9 @@ class EvaluationSettings(BaseSettings):
     allowed_origins: list[str]
     # Ollama API, used to record the digest of the model behind each judge call
     ollama_base_url: str = "http://ollama:11434"
+    # Best-effort Langfuse writes (#75): separate connect/read timeouts, in seconds
+    langfuse_connect_timeout: float = 5.0
+    langfuse_read_timeout: float = 15.0
 
     @field_validator("benchmark_models", "allowed_origins", mode="before")
     @classmethod
