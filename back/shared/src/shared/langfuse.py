@@ -2,17 +2,37 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 import base64
+import logging
 import uuid as _uuid
 from datetime import datetime, timezone, timedelta
 
 import httpx
 
+logger = logging.getLogger(__name__)
+
+# Trace and score uploads are best-effort observability (#75): explicit, separate
+# connect/read timeouts so a slow Langfuse never stalls an evaluation.
+DEFAULT_CONNECT_TIMEOUT = 5.0
+DEFAULT_READ_TIMEOUT = 15.0
+
 
 class LangfuseClient:
-    def __init__(self, host: str, public_key: str, secret_key: str):
+    def __init__(
+        self,
+        host: str,
+        public_key: str,
+        secret_key: str,
+        connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
+        read_timeout: float = DEFAULT_READ_TIMEOUT,
+    ):
         self.host = host
         self._public_key = public_key
         self._secret_key = secret_key
+        self._connect_timeout = connect_timeout
+        self._read_timeout = read_timeout
+
+    def _write_timeout(self) -> httpx.Timeout:
+        return httpx.Timeout(self._read_timeout, connect=self._connect_timeout)
 
     def _auth_header(self) -> dict:
         token = base64.b64encode(
@@ -117,20 +137,32 @@ class LangfuseClient:
                     },
                 }
             )
-        async with httpx.AsyncClient(timeout=15) as client:
-            await client.post(
-                f"{self.host}/api/public/ingestion",
-                headers=self._auth_header(),
-                json={"batch": batch},
+        try:
+            async with httpx.AsyncClient(timeout=self._write_timeout()) as client:
+                await client.post(
+                    f"{self.host}/api/public/ingestion",
+                    headers=self._auth_header(),
+                    json={"batch": batch},
+                )
+        except httpx.HTTPError as exc:
+            logger.warning(
+                f"Langfuse create_trace failed for trace {trace_id}: "
+                f"{type(exc).__name__}: {exc}"
             )
 
     async def push_score(
         self, trace_id: str, score: float, name: str = "answer_relevancy"
     ) -> None:
         # Only called from the evaluation service — observability is read-only
-        async with httpx.AsyncClient(timeout=10) as client:
-            await client.post(
-                f"{self.host}/api/public/scores",
-                headers=self._auth_header(),
-                json={"name": name, "value": score, "traceId": trace_id},
+        try:
+            async with httpx.AsyncClient(timeout=self._write_timeout()) as client:
+                await client.post(
+                    f"{self.host}/api/public/scores",
+                    headers=self._auth_header(),
+                    json={"name": name, "value": score, "traceId": trace_id},
+                )
+        except httpx.HTTPError as exc:
+            logger.warning(
+                f"Langfuse push_score failed for trace {trace_id} ({name}): "
+                f"{type(exc).__name__}: {exc}"
             )

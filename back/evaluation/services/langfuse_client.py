@@ -6,7 +6,11 @@ from shared.config import get_evaluation_settings
 
 _s = get_evaluation_settings()
 _client = LangfuseClient(
-    _s.langfuse_host, _s.langfuse_public_key, _s.langfuse_secret_key
+    _s.langfuse_host,
+    _s.langfuse_public_key,
+    _s.langfuse_secret_key,
+    connect_timeout=_s.langfuse_connect_timeout,
+    read_timeout=_s.langfuse_read_timeout,
 )
 
 # Re-export shared methods
