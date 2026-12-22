@@ -1,0 +1,179 @@
+# Publishes the govllm library (back/govllm-core) with PyPI trusted publishing.
+#
+# Started only by a tag govllm-v<version>; the application's tags (v1.0.0, ...) do
+# not match the filter and start nothing.
+#   govllm-v0.1.0rc1 (a, b or rc pre-release) -> TestPyPI, environment testpypi
+#   govllm-v0.1.0    (final release)          -> PyPI, environment pypi
+# No token: the publish jobs exchange an OIDC token (id-token: write, granted to
+# them only) with the index. Both environments require a maintainer's approval
+# before the upload. Every action is pinned by commit SHA.
+#
+# This workflow creates no GitHub release: the repository's Zenodo integration
+# archives GitHub releases and would mint a DOI.
+name: Publish govllm
+
+on:
+  push:
+    tags: ["govllm-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-govllm-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # Checks the tag, builds the wheel and the sdist once; those exact files are
+  # tested and uploaded.
+  build:
+    name: Build and check the distributions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      index: ${{ steps.version.outputs.index }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # origin/main is needed to check where the tag points
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false # no cache in a publishing workflow (cache poisoning)
+      - name: Tag and version agree; choose the index
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -nE 's/^__version__ = "([^"]+)"$/\1/p' back/govllm-core/src/govllm/_version.py)
+          if [ -z "$version" ]; then
+            echo "::error::no __version__ in back/govllm-core/src/govllm/_version.py"; exit 1
+          fi
+          if [ "$TAG" != "govllm-v$version" ]; then
+            echo "::error::tag $TAG does not match the package version $version (expected govllm-v$version)"; exit 1
+          fi
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+$ ]]; then
+            index=testpypi
+          elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            index=pypi
+          else
+            echo "::error::$version is neither a final release nor an a/b/rc pre-release; dev and post releases are not published"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "index=$index" >> "$GITHUB_OUTPUT"
+          echo "govllm $version -> $index"
+      - name: The tagged commit is on main
+        run: |
+          # fetch-depth: 0 fetches every branch as refs/remotes/origin/*
+          git rev-parse --verify --quiet origin/main > /dev/null || { echo "::error::origin/main was not fetched"; exit 1; }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main: tag a commit of main"; exit 1
+          fi
+      - name: Licence file identical to the repository's
+        run: cmp LICENSE back/govllm-core/LICENSE
+      - name: Build the wheel and the sdist
+        working-directory: back
+        run: uv build --package govllm --no-sources --out-dir "$GITHUB_WORKSPACE/dist"
+      - name: Exactly one wheel and one sdist, named after the version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ls -la dist
+          # uv build also writes dist/.gitignore: count the distributions only
+          shopt -s nullglob
+          dists=(dist/*.whl dist/*.tar.gz)
+          test "${#dists[@]}" -eq 2
+          test -f "dist/govllm-$VERSION-py3-none-any.whl"
+          test -f "dist/govllm-$VERSION.tar.gz"
+      - name: Package metadata renders on the index
+        run: uvx twine@7.0.0 check --strict dist/*
+      - name: The sdist builds a wheel
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/from-sdist" dist/govllm-*.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The tests of the library against the built wheel, installed in a clean virtual
+  # environment (not the sources), as the library job of ci.yml does.
+  # 3.11 = minimum supported version, with the lowest allowed pydantic and httpx.
+  test:
+    name: Test the wheel (Python ${{ matrix.python-version }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - python-version: "3.11"
+            deps: "pydantic==2.7.0 httpx==0.27.0"
+          - python-version: "3.14"
+            deps: "pydantic httpx"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: false # no cache in a publishing workflow (cache poisoning)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - name: Install the wheel in a clean virtual environment
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+          DEPS: ${{ matrix.deps }}
+        run: |
+          uv venv --python "$PYTHON_VERSION" "$RUNNER_TEMP/venv"
+          # DEPS is a space-separated list of requirements: split on purpose
+          # shellcheck disable=SC2086
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" dist/govllm-*.whl $DEPS "pytest>=8"
+      - name: Tests against the installed wheel (golden tests included)
+        working-directory: back/govllm-core
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "import govllm, os; assert 'site-packages' in govllm.__file__, govllm.__file__; assert govllm.__version__ == os.environ['VERSION'], govllm.__version__"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest tests -q -p no:cacheprovider -W error
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: [build, test]
+    if: needs.build.outputs.index == 'testpypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/govllm/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing; nothing else
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          attestations: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [build, test]
+    if: needs.build.outputs.index == 'pypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/govllm/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing; nothing else
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          attestations: true

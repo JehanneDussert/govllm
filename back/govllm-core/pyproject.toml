@@ -33,6 +33,7 @@ dependencies = [
 Homepage = "https://github.com/JehanneDussert/govllm"
 Repository = "https://github.com/JehanneDussert/govllm"
 Issues = "https://github.com/JehanneDussert/govllm/issues"
+Changelog = "https://github.com/JehanneDussert/govllm/blob/main/back/govllm-core/CHANGELOG.md"
 Paper = "https://arxiv.org/abs/2605.24737"
 
 [build-system]
@@ -47,4 +48,4 @@ path = "src/govllm/_version.py"
 packages = ["src/govllm"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/govllm", "tests", "README.md", "LICENSE", "pyproject.toml"]
+include = ["src/govllm", "tests", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]

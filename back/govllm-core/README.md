@@ -1,27 +1,43 @@
-# govllm
+# GovLLM
 
 **Certify the judges, not compliance.**
 
-govllm measures, criterion by criterion, whether a local LLM judge does better than
+GovLLM measures, criterion by criterion, whether a local LLM judge does better than
 a constant judge against a human ground truth, and records that evidence in a dated,
 reproducible identity card for the judge. A criterion is an *indicator, not proof of
 compliance*: it is aligned with a regulatory text, but most of the obligations it
 cites bind providers or deployers at system level and cannot be observed in a single
 response.
 
-> **Status: 0.1.0 in development, not published.** This version contains the
-> validated criteria and their derived views, the judge prompts, the parsing of
-> judge outputs, the statistics, the result schemas, the `Judge` with its injected
-> OpenAI-compatible client, `validate` with the judge's identity card, and the
-> aggregation barrier.
+> **Status: alpha (0.1.0rc1, release candidate of 0.1.0).** The API may still
+> change before 0.1.0. This version contains the validated criteria and their
+> derived views, the judge prompts, the parsing of judge outputs, the statistics,
+> the result schemas, the `Judge` with its injected OpenAI-compatible client,
+> `validate` with the judge's identity card, and the aggregation barrier. Changes
+> are listed in `CHANGELOG.md`.
+
+## Installation
+
+```bash
+pip install govllm
+```
+
+Until 0.1.0 is on PyPI, the release candidate is on TestPyPI only. Install its
+dependencies from PyPI first, then the package alone from TestPyPI (so that nothing
+else is taken from TestPyPI):
+
+```bash
+pip install "httpx>=0.27,<1" "pydantic>=2.7,<3"
+pip install --index-url https://test.pypi.org/simple/ --no-deps govllm==0.1.0rc1
+```
 
 ## Principles
 
 - **Call `validate` before using a judge.** A judge is used on a criterion only if
-  its identity card says it is usable there. govllm ships no default judge and no
+  its identity card says it is usable there. GovLLM ships no default judge and no
   default panel.
 - **Abstention is a result.** When a judge is not shown to beat the constant judge
-  on a criterion, govllm abstains on that criterion (`null` with a reason) instead of
+  on a criterion, GovLLM abstains on that criterion (`null` with a reason) instead of
   reporting "compliant". An abstention means the judge is not reliable there; it is
   neither an outage nor a pass.
 - **Nothing is scored by default.** An unreadable judge output is reported with a
@@ -110,7 +126,7 @@ asyncio.run(main())
 
 - **Injected client.** `OpenAICompatible` posts to `{base_url}/chat/completions`
   (LiteLLM, Ollama's `/v1`, vLLM, hosted APIs). Any object with the same `chat`
-  method can be injected instead. The request body is serialised by govllm, so the
+  method can be injected instead. The request body is serialised by GovLLM, so the
   bytes sent do not depend on the httpx version.
 - **Model quirks** (`/no_think`, `think: false`, token budget, context size) are
   data shipped with the package (`govllm/data/model_quirks.json`, read with
@@ -124,7 +140,7 @@ asyncio.run(main())
   judge declared usable on the criterion by its card, or `None` (then abstain).
 - **Fingerprint.** Every result carries the temperature, the `num_ctx` (sent, or
   declared as the server's), the prompt version and hash, the parser version and
-  the govllm version. You declare the inference server, its version and the model
+  the `govllm` version. You declare the inference server, its version and the model
   digest when you build the `Judge`. Unknown fields stay `None`.
 - **Failures are results.** A failed call, or an output without JSON, is retried
   after a warm-up request, then recorded with its status and raw output. A score
@@ -186,7 +202,7 @@ For each validated criterion of the corpus, and each derived view, the card give
   compliance*.
 
 The card also records the stack fingerprint (fields that differed between calls are
-listed and left empty), the date, the govllm version, the corpus (name, SHA-256,
+listed and left empty), the date, the `govllm` version, the corpus (name, SHA-256,
 cases per criterion, number of annotators) and the settings (orders, calls per case,
 bootstrap draws, seeds). Seeds are strings named after the statistic, the judge and
 the entry, so a card is reproducible to the digit.
@@ -242,7 +258,8 @@ EUPL-1.2 (see `LICENSE`).
 
 ## Background
 
-govllm comes from the govllm project (<https://github.com/JehanneDussert/govllm>):
-an application that monitors LLM answers in production with small local judges.
-Paper: *Who Judges the Judges?* (arXiv:2605.24737); see the "Known issues in arXiv
-v1" section of the project README before citing its figures.
+The `govllm` package comes from the GovLLM project
+(<https://github.com/JehanneDussert/govllm>): an application that monitors LLM
+answers in production with small local judges. Paper: *Who Judges the Judges?*
+(arXiv:2605.24737); see the "Known issues in arXiv v1" section of the project README
+before citing its figures.

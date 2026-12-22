@@ -82,7 +82,7 @@ Frontend is a single Vue 3 + TypeScript app under `front/`, calling all three se
 
 ## Development conventions
 
-These are enforced in code review, not by CI (there is currently no CI pipeline in this repo):
+These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull request and every push to `main`) runs ruff, the unit and golden tests of the evaluation service, the library tests against its installed wheel and the backend image builds; it does not check these conventions:
 
 - **One concern per change, diff before writing.** Don't bundle unrelated fixes into one PR.
 - **`shared/` is the source of truth** for anything used by more than one microservice — never duplicate a schema or config helper across services.
@@ -150,6 +150,21 @@ Two separate steps — skipping the first is a documented silent-failure trap:
 3. If it belongs to a new governance profile, add a `GovernanceProfile` to `BUILT_IN_PROFILES` in the same file, with a `criteria_config` mapping each included criterion to its weight.
 4. If the criterion should be validated against ground truth (recommended for anything non-trivial), write 3-4 binary sub-questions in the same style as the existing criteria — see [docs/ground_truth/criteria.md](docs/ground_truth/criteria.md) for the exact format (each sub-question states whether a "yes" means compliant or violation), and add annotated cases to `docs/ground_truth/corpus.json`.
 5. New criteria should default to `enabled=False` in `ALL_CRITERIA` — they only activate through a profile that explicitly turns them on.
+
+---
+
+## Releasing the govllm library
+
+The library (`back/govllm-core`) is published by `.github/workflows/publish.yml`, with PyPI trusted publishing (no token stored anywhere). Only a tag `govllm-v<version>` starts it; the application's tags (`v1.0.0`, ...) do not.
+
+1. Set the version in `back/govllm-core/src/govllm/_version.py` (the only place it is defined) and add its entry to `back/govllm-core/CHANGELOG.md`, in a pull request to `main` (`main` is protected: pull request required, squash merge only).
+2. Once it is merged, tag the squashed commit on `main`: `git tag -a govllm-v0.1.0rc1 -m "govllm 0.1.0rc1" <commit>` then `git push origin govllm-v0.1.0rc1`. A pre-release (`a`, `b`, `rc`) goes to TestPyPI (environment `testpypi`), a final release to PyPI (environment `pypi`). `.dev` and `.post` versions are refused.
+3. The workflow fails before any upload if the tag and the version differ, if the tagged commit is not on `main`, or if the tests fail against the built wheel (Python 3.11 with the lowest allowed pydantic and httpx, and 3.14).
+4. The upload waits for a maintainer's approval of the deployment (required reviewer on both environments). It sends the wheel and the sdist that were tested, with their attestations.
+
+**Tags cannot be moved or deleted** (`v*` and `govllm-v*` are protected), and an index never accepts the same version twice. A run that failed on a transient error (network, index outage) can be re-run from the Actions tab on the same tag. A wrong tag, or a failure that needs a change to the code or the version, is not corrected: fix the cause in a new pull request, move to the next number (`0.1.0rc1` → `0.1.0rc2`) and tag again.
+
+**No GitHub release for the library.** Do not create one for a `govllm-v*` tag: the repository's Zenodo integration archives GitHub releases and would mint a DOI.
 
 ---
 
