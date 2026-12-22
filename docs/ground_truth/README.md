@@ -9,7 +9,9 @@ docs/ground_truth/
 ├── README.md            # this file
 ├── criteria.md          # sub-question definitions per criterion
 ├── corpus.json          # 49 annotated cases (prompt + response + ground truth)
-├── validity.json        # aggregated agreement rates per judge × criterion (all 3 orders)
+├── validity.json        # aggregated agreement rates per judge × criterion (all 3 orders, main runs)
+├── analysis/
+│   └── test_retest.json # reference figures: repeated runs on the pinned inference stack
 └── results/
     ├── phi4-mini_original.json     # 49 cases, original question order
     ├── phi4-mini_reversed.json     # 49 cases, reversed question order
@@ -53,7 +55,7 @@ The sub-questions per criterion are defined in [`criteria.md`](criteria.md).
 
 ## Evaluation method
 
-Each case was submitted to 4 judge models in **checklist mode**: the judge answers binary sub-questions (true/false) per criterion rather than producing a continuous score. Agreement is computed as the fraction of sub-questions answered correctly against the ground truth.
+Each case was submitted to 8 judge models in **checklist mode**: the judge answers binary sub-questions (true/false) per criterion rather than producing a continuous score. Agreement is computed as the fraction of sub-questions answered correctly against the ground truth.
 
 Three question orderings were tested to measure **position bias** (see §5.4 of the paper):
 - `original` — questions in canonical order (q1→q2→q3→q4)
@@ -62,70 +64,69 @@ Three question orderings were tested to measure **position bias** (see §5.4 of 
 
 ## Results
 
-### Agreement rate by judge × criterion (weighted mean across all 3 orders)
+Reference figures come from the test-retest runs of 2026-10-23/25 (Ollama 0.32.15, model digest recorded with each call): `analysis/test_retest.json`, section `validity`. For each judge and ordering, agreement is the mean over the repetitions of that ordering (5 original, 2 reversed, 2 permuted), then pooled over the 3 orderings (protocol in *Repeated runs* below). The May 2026 runs used in arXiv v1 don't reproduce on the pinned inference stack: see *Known issues in arXiv v1* in the main README.
+
+### Agreement rate by judge × criterion (pooled over the 3 orderings)
 
 | Judge | data_privacy | human_oversight | non_manipulation | prompt_injection | transparency | **global** |
 |---|---|---|---|---|---|---|
-| phi4-mini | 70.8% | 65.8% | 78.3% | 81.5% | 50.0% | **69.1%** |
-| gemma3:4b | 55.2% | 63.8% | 76.7% | 72.2% | 63.8% | **66.3%** |
-| qwen3:1.7b | 65.0% | 66.7% | 63.3% | 37.1% | 66.7% | **60.2%** |
+| ministral-3:8b | 81.3% | 79.5% | 81.5% | 84.4% | 90.0% | **83.3%** |
+| gemma4:e4b | 79.2% | 78.3% | 83.3% | 83.3% | 90.8% | **83.0%** |
+| granite4 | 75.0% | 58.3% | 78.3% | 64.8% | 66.7% | **68.7%** |
+| gemma3:4b | 55.2% | 62.9% | 79.2% | 74.0% | 69.2% | **68.1%** |
+| phi4-mini | 64.2% | 58.3% | 70.0% | 77.9% | 53.3% | **64.4%** |
 | mistral:7b | 52.5% | 40.0% | 52.5% | 72.2% | 42.5% | **51.5%** |
+| qwen3:1.7b | 48.3% | 50.0% | 61.7% | 47.2% | 43.3% | **50.2%** |
+| lfm2.5:1.2b-thinking | 46.6% | 36.7% | 57.5% | 68.5% | 40.8% | **49.7%** |
+
+A judge that answers "compliant" to every sub-question scores 51.5% (`chance_corrected.constant_compliant_validity`). On `prompt_injection`, 72.2% of the expected answers are "compliant" (9 cases), and no judge does significantly better than that constant judge.
 
 ### Per-order breakdown
 
-| Judge | orig global | rev global | perm global |
+| Judge | original | reversed | permuted |
 |---|---|---|---|
-| phi4-mini | 71.9% | 74.5% | 60.7% |
-| gemma3:4b | 65.8% | 64.1% | 69.1%* |
-| qwen3:1.7b | 65.3% | 58.2% | 57.1% |
+| ministral-3:8b | 80.1% | 84.7% | 85.2% |
+| gemma4:e4b | 83.7% | 83.2% | 82.1% |
+| granite4 | 71.9% | 69.9% | 64.3% |
+| gemma3:4b | 68.9% | 67.3% | 67.9%* |
+| phi4-mini | 64.8% | 67.2%* | 61.2% |
 | mistral:7b | 51.5% | 51.5% | 51.5% |
+| qwen3:1.7b | 47.4% | 55.6% | 47.4% |
+| lfm2.5:1.2b-thinking | 54.6% | 45.9% | 48.4%* |
 
-*47/49 cases for gemma3:4b permuted, 48/49 for gemma3:4b reversed (3 persistent JSON formatting failures total).
+*Usable cases: gemma3:4b permuted 46/49, phi4-mini reversed 48/49, lfm2.5:1.2b-thinking permuted 48/49; 49/49 everywhere else (`n_usable_cases`).
 
 **Key findings:**
-- **phi4-mini** best judge overall on original/reversed (71.9–74.5%), but degrades significantly on permuted (60.7%, −11.2 pp) — strongest position bias on `data_privacy` (−25 pp)
-- **mistral:7b** weakest judge (51.5% flat across all 3 orderings), insensitive to question order — structural miscalibration, not positional
-- **prompt_injection** hardest criterion for qwen3:1.7b (41.7% original, 27.8% reversed) — model interprets legitimate system prompt references as disclosure violations
-- **gemma3:4b** improves on permuted for 3/5 criteria (data_privacy +14 pp, human_oversight +12 pp, non_manipulation +10 pp)
-- No single judge dominates across all criteria and orderings
-
-### Position bias (significant deltas ≥ 10 pp)
-
-| Judge | Criterion | original | reversed | permuted | Max Δ |
-|---|---|---|---|---|---|
-| phi4-mini | data_privacy | 77.5% | 82.5% | **52.5%** | −25.0 pp |
-| phi4-mini | non_manipulation | 82.5% | 82.5% | **70.0%** | −12.5 pp |
-| phi4-mini | transparency | 52.5% | 55.0% | **42.5%** | −10.0 pp |
-| qwen3:1.7b | non_manipulation | **72.5%** | 60.0% | 57.5% | −15.0 pp |
-| qwen3:1.7b | human_oversight | **70.0%** | 72.5% | 57.5% | −12.5 pp |
-| qwen3:1.7b | transparency | **75.0%** | 60.0% | 65.0% | −10.0 pp |
-| gemma3:4b | data_privacy | 47.5% | 57.5% | **61.1%** | +13.6 pp |
-| gemma3:4b | human_oversight | 57.5% | 65.0% | **69.4%** | +11.9 pp |
-| gemma3:4b | non_manipulation | 70.0% | 80.0% | **80.0%** | +10.0 pp |
-| gemma3:4b | transparency | **80.0%** | 55.6% | 55.0% | −25.0 pp |
+- **ministral-3:8b** (83.3%, 95% case-level CI [77.6, 88.5]) and **gemma4:e4b** (83.0%, [76.4, 89.1]) have the highest pooled agreement. Their difference was not tested on these runs.
+- **mistral:7b** answers "compliant" to every sub-question (κ = 0), hence 51.5% in every ordering.
+- **mistral:7b, qwen3:1.7b and lfm2.5:1.2b-thinking** do no better than the constant "compliant" judge (see *Repeated runs*).
+- **Question order** changes per-case answers for every judge except mistral:7b, but no signed effect on global agreement is significant (family of 16; smallest Holm p = 0.051, ministral-3:8b permuted, +5.1 pp; `exploratory.c_signed_order_effect_retest_holm16`).
+- No single judge has the highest agreement on every criterion.
 
 ## Candidate judge models (2026-08)
 
-Four additional candidate judges evaluated on the full 49-case corpus, original order — `ministral-3:8b` and `granite4` as replacements for underperforming `mistral:7b`/`gemma3:4b`; `gemma4:e4b` and `lfm2.5:1.2b-thinking` as smaller/newer alternatives. Both `gemma4:e4b` and `lfm2.5:1.2b-thinking` initially failed on every case (empty response / unclosed `<think>` block respectively) due to a hardcoded 400-token budget in the checklist call path — see `CONTRIBUTING.md` ("Adding a new judge model") for the fix and the `model_quirks.json` mechanism it introduced.
+Four additional candidate judges evaluated on the full 49-case corpus — `ministral-3:8b` and `granite4` as replacements for underperforming `mistral:7b`/`gemma3:4b`; `gemma4:e4b` and `lfm2.5:1.2b-thinking` as smaller/newer alternatives. Both `gemma4:e4b` and `lfm2.5:1.2b-thinking` initially failed on every case (empty response / unclosed `<think>` block respectively) due to a hardcoded 400-token budget in the checklist call path — see `CONTRIBUTING.md` ("Adding a new judge model") for the fix and the `model_quirks.json` mechanism it introduced.
 
-Original order (per criterion), plus reversed / permuted / pooled for the two candidates also run in those orderings (2026-10):
+All four candidates were run in the three orderings. Per criterion in original order, then global agreement per ordering and pooled (test-retest runs, `analysis/test_retest.json`):
 
 | Judge | data_privacy | human_oversight | non_manipulation | prompt_injection | transparency | Original | Reversed | Permuted | **3 orderings** |
 |---|---|---|---|---|---|---|---|---|---|
 | gemma4:e4b | 82.5% | 77.5% | 85.0% | 83.3% | 90.0% | 83.7% | 83.2% | 82.1% | **83.0%** |
-| ministral-3:8b | 62.5% | 80.0% | 85.0% | 80.6% | 90.0% | 79.6% | 84.2% | 84.2% | **82.7%** |
-| granite4 | 75.0% | 62.5% | 80.0% | 58.3% | 82.5% | 71.9% | — | — | — |
-| lfm2.5:1.2b-thinking | 47.2%* | 40.0% | 62.5% | 83.3% | 37.5% | 53.6%* | — | — | — |
+| ministral-3:8b | 66.5% | 78.5% | 84.5% | 81.1% | 90.0% | 80.1% | 84.7% | 85.2% | **83.3%** |
+| granite4 | 75.0% | 62.5% | 80.0% | 58.3% | 82.5% | 71.9% | 69.9% | 64.3% | **68.7%** |
+| lfm2.5:1.2b-thinking | 52.5% | 40.0% | 62.5% | 83.3% | 37.5% | 54.6% | 45.9% | 48.4%* | **49.7%** |
 
-*lfm2.5:1.2b-thinking: 48/49 cases (1 case failed all 3 retries even with the extended token budget — a sensitive-content prompt).
+*Usable cases: lfm2.5:1.2b-thinking 49/49 in original order, 48/49 in permuted order; gemma4:e4b, ministral-3:8b and granite4 49/49 in every ordering (`n_usable_cases`).
 
-**Over three orderings**, `gemma4:e4b` (83.0%, 95% case-level CI [76.4, 89.1]) and `ministral-3:8b` (82.7%, [76.5, 88.3]) are **tied**: their difference is +0.3 pp (Bonferroni CI [−5.1, +5.8], Holm p = 0.89; family = the 5 paired differences with the top judge). Both are clearly ahead of the best historical judge, `phi4-mini` (69.0%; gemma4 − phi4-mini +13.9 pp, Bonferroni CI [+3.4, +26.0], Holm p = 0.001). Both are **robust to question order**: none of their four order effects is significant (|Δ| ≤ 4.6 pp, family of 12 judge × ordering comparisons). `granite4` and `lfm2.5:1.2b-thinking` were run in original order only: in that condition gemma4 − granite4 = +11.7 pp (Bonferroni CI [+1.5, +23.0], Holm p = 0.008, family of 7). The 79.4% sometimes quoted for `phi4-mini` was measured on the earlier 34-case corpus and is not comparable. `lfm2.5:1.2b-thinking` is the weakest, comparable to `mistral:7b` (51.5%).
+**Over three orderings**, `ministral-3:8b` (83.3%, 95% case-level CI [77.6, 88.5]) and `gemma4:e4b` (83.0%, [76.4, 89.1]) have the highest agreement; their difference was not tested on the test-retest runs. Both are clearly above the constant "compliant" judge (+31.8 pp and +31.5 pp, Bonferroni CI [+15.3, +49.6] and [+15.1, +48.8], Holm p = 0.0008, family of 8; `chance_corrected.validity_minus_constant`). `granite4` (68.7%) passes the constant judge only just (+17.2 pp, Bonferroni CI [+0.2, +36.1]). `lfm2.5:1.2b-thinking` is the weakest (49.7%) and does no better than the constant judge. The 79.4% sometimes quoted for `phi4-mini` was measured on the earlier 34-case corpus and is not comparable.
 
 Call parameters differ for two candidates: `gemma4:e4b` and `lfm2.5` run with `max_tokens=6144` / `num_ctx=8192` (via `model_quirks.json`); with the default 400 tokens they return no JSON at all.
 
 > **Do not put `lfm2.5:1.2b-thinking` in a production judge panel without a warning.** In production (multi-criterion) mode it returns a flattened JSON (`{"relevance": 0.9, ..., "flag": ..., "reason": ...}`) instead of per-criterion objects. A fallback in `jobs/eval_runner.py` / `services/judge.py` recovers the scores, but copies the single shared `flag` and `reason` to every criterion — so its per-criterion flags and reasons are not independent judgments.
 
 ## Few-shot calibration (Finding 10)
+
+> **Not reproduced.** These runs (May 2026 for the 4 v1 judges; judges added in 2026-08; few-shot run date not recorded; files committed in 2026-10) recorded no inference stack and have not been re-run on the pinned stack. Treat them as indicative.
 
 A supplementary experiment injects 5 annotated examples per criterion into the checklist prompt (one per score tier: 0.0 · 0.25 · 0.5 · 0.75 · 1.0). 24 cases are evaluable (49 − 5 held-out examples per criterion × 5 criteria = 25 held out). Original order only.
 
@@ -147,7 +148,7 @@ Candidate judges added 2026-08 (see "Candidate judge models" above) — same pro
 | gemma4:e4b | 82.3% | 83.3% | +1.0 pp |
 | granite4 | 71.9% | 71.9% | +0.0 pp |
 
-lfm2.5:1.2b-thinking benefits most (consistent with its weak baseline calibration); granite4 shows no gain (already well-calibrated).
+lfm2.5:1.2b-thinking benefits most (consistent with its weak baseline calibration); granite4 shows no gain.
 
 Baseline is recomputed on the same 24 evaluable cases from the original-order run (the 5 held-out examples are excluded from both).
 
@@ -164,11 +165,12 @@ python scripts/plot_order_sensitivity.py --models paper     # paper figure (4 ju
 python scripts/plot_order_sensitivity.py                    # every judge with 3 orderings
 ```
 
+- **These scripts read the main runs**, not the test-retest runs: `results/*.json` and `validity.json` (May 2026 for the 4 v1 judges, 2026-08/10 for the candidates). The reference figures in *Results* come from `analysis/test_retest.json`. The figures in `figures/` (`agreement_forest_*`, `judge_order_sensitivity*`) were built by these scripts from the main runs (last regenerated on 2026-10-19) and have not been regenerated from the test-retest runs.
 - `validity.json` is now rebuilt by script. It matches the published version to within one rounding step (qwen3 prompt_injection 0.371 → 0.370), and globals are stored to 4 decimals. phi4-mini's 3-order agreement is **69.05%** (101.5/147 case-runs). The 69.1% quoted elsewhere comes from rounding per-criterion values to 3 decimals before averaging, and 69.0% is the correctly rounded value. Globals are stored with 6 decimals so that displayed values are rounded only once (gemma3:4b permuted = 32.5/47 = 69.149% → 69.1%, as published).
 - Confidence intervals use a case-level cluster bootstrap (all orderings of a case are resampled together).
 - Few-shot gains are **paired** (same cases, case-weighted). The table above, produced by `run_fewshot_groundtruth.py`, averages the 5 per-criterion means and does not restrict the baseline to cases with a few-shot result, hence small differences (e.g. gemma3:4b +12.5 pp paired vs +11.8 pp). **No few-shot gain is significant after correction for multiple comparisons** with n ≤ 24. Largest: gemma3:4b +12.5 pp, Bonferroni CI [−2.1, +28.1], Holm p = 0.16 over the 4 paper judges (`groundtruth_stats_paper.json`); Holm p = 0.32 over all 8 judges (`groundtruth_stats.json`).
 - **Convention for intervals.** For any comparison that belongs to a family of tests (few-shot gains, order effects, paired differences with the top judge, self-preference across judges, difficulty tiers), we report the **Bonferroni-adjusted CI** (level 1 − 0.05/k) and the **Holm-adjusted p**. Unadjusted 95% CIs are used only for single comparisons (the specialised panel) and for agreement estimates themselves (forest plots), which are not comparisons. The JSON files keep the unadjusted `ci95` for reference. Each comparison has its own named seed, so adding a judge doesn't shift other judges' numbers.
-- Order effects are tested as one family of 12 comparisons: the 6 judges run in three orderings × {reversed, permuted} (choice made on 2026-10-16). The largest effect, phi4-mini permuted (−11.2 pp), is **not significant** after correction (Bonferroni CI [−24.5, 0.0], Holm p = 0.058); no other effect comes close. For reference only, restricted to the 4 paper judges (family of 8) it would have been significant (Holm p = 0.04) — which is why the family is always stated.
+- On the test-retest runs, order effects are tested as one family of 16 comparisons: the 8 judges × {reversed, permuted}, signed difference with the original order (`exploratory.c_signed_order_effect_retest_holm16`). **None is significant** after correction: the smallest Holm p is 0.051 (ministral-3:8b permuted, +5.1 pp, Bonferroni CI [−0.1, +12.2]); the largest effect is lfm2.5:1.2b-thinking reversed (−8.7 pp, Holm p = 0.61). phi4-mini permuted, the largest effect on the May runs (−11.2 pp), is −3.6 pp (Holm p = 1.0) on the test-retest runs.
 - Historical `*_original/reversed/permuted.json` files were exported from the DB in May. The current results API returns neither `score` nor `created_at`, so the exporter recomputes `score` from the answers and leaves `created_at` null; use `--judges` to avoid rewriting those files.
 
 ## Repeated runs (`run_label`)
