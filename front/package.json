@@ -17,7 +17,7 @@
   "dependencies": {
     "@vueuse/core": "^14.2.1",
     "axios": "^1.13.6",
-    "echarts": "^6.0.0",
+    "echarts": "^6.1.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.29",
     "vue-echarts": "^8.0.1",
