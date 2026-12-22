@@ -196,7 +196,12 @@ For each validated criterion of the corpus, and each derived view, the card give
   Holm-adjusted p below α = 0.05 in its family: the project's convention for a family
   of tests is the Holm p for the decision and the Bonferroni CI for the magnitude.
   When the Holm p is below α but the Bonferroni CI touches or crosses 0, the entry is
-  usable with the reserve `borderline` (a decision at the edge of significance);
+  usable with the reserve `borderline` (a decision at the edge of significance).
+  The verdict rules out a judge that always gives the same answer, not one that gives
+  a fixed answer per sub-question (for example q1 "yes", q4 "no"): on the project's
+  corpus, against the best such fixed combination (chosen on the same cases, so an
+  optimistic reference), only ministral-3:8b on `transparency` keeps a significant
+  difference;
 - **reserves** that do not change the verdict but should be read with it: borderline,
   usable
   rate under 95%, worst case (unusable answers counted as disagreements) outside the

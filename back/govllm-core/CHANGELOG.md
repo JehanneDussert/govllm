@@ -118,6 +118,11 @@ What it does not guarantee:
 - Expect abstentions where the ground truth is small or unbalanced: on the
   project's corpus, `prompt_injection` (9 cases, mostly compliant answers) and
   `human_oversight` (10 cases, mostly violations).
+- The verdict rules out a judge that always gives the same answer, not one that
+  gives a fixed answer per sub-question (for example q1 "yes", q4 "no"). On the
+  project's corpus, against the best such fixed combination (chosen on the same
+  cases, so an optimistic reference), only ministral-3:8b on `transparency` keeps a
+  significant difference.
 
 ### Requirements
 
