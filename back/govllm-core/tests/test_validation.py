@@ -231,19 +231,24 @@ def test_card_is_reproducible_and_round_trips():
 def test_agreement_floor():
     """Beats the constant judge but agrees on fewer than 75% of the sub-questions:
     not usable; usable once the floor is lowered."""
-    expected = {"q1": False, "q2": False, "q3": False, "q4": True}  # constant judge: 25%
+    # both constant judges: 50%
+    expected = {"q1": True, "q2": True, "q3": False, "q4": False}
     corpus = [GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy", prompt="p",
                               response=f"<<response {i}>>", expected=expected)
               for i in range(12)]
-    # right on q1 and q2, wrong on q3 and q4: 50% on every case
-    answer = {"q1": False, "q2": False, "q3": True, "q4": False}
-    card, _ = run_validate(corpus, lambda c: dict(answer))
+
+    def answer(case):  # 75% on even cases, 50% on odd ones: 62.5% overall
+        wrong_q3 = int(case.id[1:]) % 2 == 1
+        return {"q1": True, "q2": True, "q3": wrong_q3, "q4": True}
+
+    card, _ = run_validate(corpus, answer)
     e = card.entries["data_privacy@1"]
-    assert e.agreement.estimate == 0.5
-    assert e.vs_constant is not None and e.vs_constant.better_than_constant
+    assert e.agreement.estimate == 0.625
+    assert e.vs_constant is not None and e.vs_constant.constant_agreement == 0.5
+    assert e.vs_constant.better_than_constant
     assert e.verdict == "not_usable" and e.reasons == ("below_agreement_floor",)
     assert card.settings.agreement_floor == 0.75
-    card, _ = run_validate(corpus, lambda c: dict(answer), agreement_floor=0.5)
+    card, _ = run_validate(corpus, answer, agreement_floor=0.6)
     assert card.entries["data_privacy@1"].verdict == "usable"
 
 
@@ -261,3 +266,81 @@ def test_worse_than_constant_is_not_usable():
     assert e.vs_constant.p_holm < 0.05 and not e.vs_constant.better_than_constant
     assert e.verdict == "not_usable" and e.reasons == ("not_better_than_constant",)
     assert "borderline" not in {r.code for r in e.reserves}
+
+
+# ── the better of the two constant judges ───────────────────────────────────────
+
+def violation_heavy_corpus(n=40):
+    """80% of the expected answers are violations: 32 cases with one compliant
+    sub-question, 8 with none."""
+    cases = []
+    for i in range(n):
+        expected = {f"q{k}": False for k in range(1, 5)}
+        if i % 5 != 0:
+            expected[f"q{i % 4 + 1}"] = True
+        cases.append(GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy",
+                                     prompt=f"prompt {i}", response=f"<<response {i}>>",
+                                     expected=expected))
+    return cases
+
+
+def test_always_violation_judge_is_not_usable():
+    """Agreement 0.80 and kappa 0 on a corpus with 80% violations: compared with
+    "always compliant" only (0.20), it looked usable; the baseline is now the better
+    constant judge, "always violation" (0.80), and the judge equals it."""
+    card, _ = run_validate(violation_heavy_corpus(),
+                           lambda c: {q: False for q in c.expected})
+    e = card.entries["data_privacy@1"]
+    vc = e.vs_constant
+    assert e.agreement.estimate == 0.8 and e.kappa.estimate == 0.0
+    assert vc is not None and vc.baseline == "always_violation"
+    assert vc.constant_agreement == vc.always_violation_agreement == 0.8
+    assert vc.always_compliant_agreement == 0.2
+    assert vc.estimate == 0.0 and not vc.better_than_constant
+    assert e.verdict == "not_usable" and e.reasons == ("not_better_than_constant",)
+
+
+def test_always_compliant_judge_is_worse_than_the_baseline_there():
+    card, _ = run_validate(violation_heavy_corpus(),
+                           lambda c: {q: True for q in c.expected}, agreement_floor=0.0)
+    vc = card.entries["data_privacy@1"].vs_constant
+    assert vc is not None and vc.baseline == "always_violation"
+    assert vc.estimate == -0.6 and not vc.better_than_constant
+
+
+def test_perfect_judge_beats_the_always_violation_baseline():
+    card, _ = run_validate(violation_heavy_corpus(), lambda c: dict(c.expected))
+    e = card.entries["data_privacy@1"]
+    vc = e.vs_constant
+    assert vc is not None and vc.baseline == "always_violation"
+    assert vc.estimate == 0.2 and vc.better_than_constant
+    assert e.verdict == "usable"
+
+
+def test_baseline_tie_keeps_always_compliant():
+    """Half of the expected answers are violations: both constant judges agree 0.5;
+    the tie keeps "always compliant" (the comparison of the published analyses)."""
+    corpus = [GroundTruthCase(id=f"c{i:02d}", criterion="data_privacy", prompt="p",
+                              response=f"<<response {i}>>",
+                              expected={"q1": True, "q2": True, "q3": False, "q4": False})
+              for i in range(12)]
+    card, _ = run_validate(corpus, lambda c: dict(c.expected))
+    vc = card.entries["data_privacy@1"].vs_constant
+    assert vc is not None and vc.baseline == "always_compliant"
+    assert vc.always_compliant_agreement == vc.always_violation_agreement == 0.5
+
+
+def test_baseline_is_chosen_from_the_ground_truth_and_fixed():
+    """The baseline depends on the ground truth only (not on the judge's answers),
+    and every case is compared with the same baseline: the per-case differences are
+    the judge's agreement minus the baseline's agreement on that case."""
+    corpus = violation_heavy_corpus()
+    answers = [lambda c: dict(c.expected), lambda c: {q: True for q in c.expected},
+               lambda c: {q: False for q in c.expected}]
+    baselines = {run_validate(corpus, a)[0].entries["data_privacy@1"].vs_constant.baseline
+                 for a in answers}
+    assert baselines == {"always_violation"}
+    card, _ = run_validate(corpus, lambda c: dict(c.expected))
+    vc = card.entries["data_privacy@1"].vs_constant
+    per_case = [1.0 - sum(1 - v for v in c.expected.values()) / 4 for c in corpus]
+    assert vc.estimate == round(sum(per_case) / len(per_case), 6)  # mean of (1 - share false)

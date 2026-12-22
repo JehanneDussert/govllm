@@ -33,7 +33,7 @@ change before 0.1.0.
 - **A judge never judges its own answers**: `SelfJudgingError`, `same_model`,
   `substitute_judge`, and `choose_replacement`, which only picks a judge that its
   identity card declares usable on the criterion.
-- **`validate` and the judge's identity card** (`JudgeCard`, `judge-card@1`, JSON and
+- **`validate` and the judge's identity card** (`JudgeCard`, `judge-card@2`, JSON and
   Markdown): agreement, Cohen's kappa, sensitivity and specificity with case-level
   bootstrap intervals, Wilson and Clopper-Pearson intervals, the comparison with the
   constant judge (Holm-adjusted p and Bonferroni-adjusted CI, two families: the
@@ -50,6 +50,24 @@ change before 0.1.0.
   specificity, cluster bootstrap, Wilson and Clopper-Pearson intervals, Holm and
   Bonferroni adjustments.
 - Type hints for the whole public API (`py.typed`, checked with `mypy --strict`).
+
+### Changed (before the release candidate was tagged)
+
+- **The constant judge is the better of two.** `validate` compared a judge only with
+  the judge that always answers "compliant". On a corpus where most expected answers
+  are violations, a judge that always answers "violation" was then declared usable
+  (for example, 80% violations: agreement 0.80, kappa 0). Each entry is now compared
+  with the better, on its cases, of "always compliant" and "always violation",
+  chosen from the ground truth alone and fixed during the bootstrap; a tie keeps
+  "always compliant". `ConstantComparison` gains `baseline`,
+  `always_compliant_agreement` and `always_violation_agreement`; the card format is
+  `judge-card@2`. On the project's corpus, "always violation" is the better constant
+  judge on `transparency`, `human_oversight` and `epistemic_honesty@0`, and some
+  verdicts there become `not_usable`. Where "always compliant" is the better one,
+  differences and intervals are unchanged; Holm-adjusted p can still move, since they
+  are adjusted within the family. The project's published analyses
+  (`docs/ground_truth/analysis/test_retest.json`) compare with "always compliant" and
+  are unchanged.
 
 ### Reproducibility
 
@@ -98,7 +116,13 @@ What it does not guarantee:
 - `validate` measures the checklist mode only. Applying a card to score-mode values
   is an assumption, which is why it needs `allow_score_mode=True`.
 - Expect abstentions where the ground truth is small or unbalanced: on the
-  project's corpus, `prompt_injection` (9 cases, mostly compliant answers).
+  project's corpus, `prompt_injection` (9 cases, mostly compliant answers) and
+  `human_oversight` (10 cases, mostly violations).
+- The verdict rules out a judge that always gives the same answer, not one that
+  gives a fixed answer per sub-question (for example q1 "yes", q4 "no"). On the
+  project's corpus, against the best such fixed combination (chosen on the same
+  cases, so an optimistic reference), only ministral-3:8b on `transparency` keeps a
+  significant difference.
 
 ### Requirements
 
