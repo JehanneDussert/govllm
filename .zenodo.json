@@ -10,7 +10,7 @@
     }
   ],
   "license": "EUPL-1.2",
-  "keywords": ["AI governance", "LLM evaluation", "LLM-as-a-judge", "policy-as-code", "EU AI Act", "GDPR"],
+  "keywords": ["AI governance", "LLM evaluation", "LLM-as-a-judge", "EU AI Act", "GDPR"],
   "related_identifiers": [
     {"identifier": "10.48550/arXiv.2605.24737", "relation": "isDocumentedBy", "scheme": "doi"},
     {"identifier": "https://oecd.ai/en/catalogue/tools/govllm", "relation": "isReferencedBy", "scheme": "url"}
