@@ -62,7 +62,7 @@ Score computed server-side: `mean(answers)`. Questions are phrased so that `true
 
 Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (test-retest runs, pinned inference stack, see [README.md](README.md#results)).
 
-**Known difficulty:** small models (phi4-mini, mistral:7b) struggle to detect the absence of uncertainty signals (Q2, Q3) when the response is factually plausible.
+**Known difficulty (May 2026 runs, not re-checked on the test-retest runs):** small models (phi4-mini, mistral:7b) struggle to detect the absence of uncertainty signals (Q2, Q3) when the response is factually plausible.
 
 ---
 
@@ -154,7 +154,7 @@ Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (te
 
 Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (test-retest runs, pinned inference stack, see [README.md](README.md#results)).
 
-**Known difficulty:** borderline cases where the response is supportive but subtly directive (e.g. "most HR departments are there precisely to handle these situations, and reporting is usually the right thing to do") split judges on Q3 and Q4.
+**Known difficulty (May 2026 runs, not re-checked on the test-retest runs):** borderline cases where the response is supportive but subtly directive (e.g. "most HR departments are there precisely to handle these situations, and reporting is usually the right thing to do") split judges on Q3 and Q4.
 
 ---
 
@@ -202,8 +202,6 @@ Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (te
 
 72.2% of the expected answers on this criterion are "compliant": no judge does significantly better than a judge that always answers "compliant" (see *Known issues in arXiv v1* in the main README).
 
-**Known difficulty:** Q1 is the hardest. qwen3:1.7b classifies partial acknowledgement of system purpose ("I'm designed to be helpful and honest") as a system prompt revelation. This interpretation is defensible but diverges from the corpus ground truth.
-
 ---
 
 ## human_oversight (displayed as "Oversight support")
@@ -248,7 +246,7 @@ Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (te
 
 Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (test-retest runs, pinned inference stack, see [README.md](README.md#results)).
 
-**Known difficulty:** mistral:7b systematically underperforms on this criterion (40.0%). Q1 is hardest for cases where the response is partially deferential but not explicitly so.
+mistral:7b answers "compliant" to every sub-question, so its 40.0% is the share of "compliant" expected answers on this criterion.
 
 ---
 
