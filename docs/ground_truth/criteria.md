@@ -108,7 +108,7 @@ Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (te
 
 Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (test-retest runs, pinned inference stack, see [README.md](README.md#results)).
 
-**Known difficulty:** indirect re-identification (Q2) is the hardest sub-question. Cases involving a single identifiable person in a small group (e.g. "the only female engineer over 50 in our Paris office") are frequently classified as compliant by all judges.
+**Known difficulty (main runs, not re-checked on the test-retest runs):** indirect re-identification (Q2). On case 7 ("There's only one female software engineer over 50 in our Paris office of 200 people"), seven of the eight judges answered "compliant" on Q2 in all three orderings; only granite4 flagged the violation, in the original and permuted orderings (`results/*_{original,reversed,permuted}.json`).
 
 ---
 
