@@ -9,26 +9,16 @@ compliance*: it is aligned with a regulatory text, but most of the obligations i
 cites bind providers or deployers at system level and cannot be observed in a single
 response.
 
-> **Status: alpha (0.1.0rc1, release candidate of 0.1.0).** The API may still
-> change before 0.1.0. This version contains the validated criteria and their
-> derived views, the judge prompts, the parsing of judge outputs, the statistics,
-> the result schemas, the `Judge` with its injected OpenAI-compatible client,
-> `validate` with the judge's identity card, and the aggregation barrier. Changes
-> are listed in `CHANGELOG.md`.
+> **Status: alpha (0.1.0).** The API may still change. This version contains the
+> validated criteria and their derived views, the judge prompts, the parsing of
+> judge outputs, the statistics, the result schemas, the `Judge` with its injected
+> OpenAI-compatible client, `validate` with the judge's identity card, and the
+> aggregation barrier. Changes are listed in `CHANGELOG.md`.
 
 ## Installation
 
 ```bash
 pip install govllm
-```
-
-Until 0.1.0 is on PyPI, the release candidate is on TestPyPI only. Install its
-dependencies from PyPI first, then the package alone from TestPyPI (so that nothing
-else is taken from TestPyPI):
-
-```bash
-pip install "httpx>=0.27,<1" "pydantic>=2.7,<3"
-pip install --index-url https://test.pypi.org/simple/ --no-deps govllm==0.1.0rc1
 ```
 
 ## Principles
@@ -154,6 +144,8 @@ your annotated corpus (each question order, each repetition, one call at a time)
 and returns the judge's identity card.
 
 ```python
+from pathlib import Path
+
 from govllm import Judge, load_corpus, validate
 
 corpus = load_corpus("my_cases.json")   # JSON list, {"cases": [...]}, or .jsonl
@@ -162,8 +154,8 @@ card = await validate(judge, corpus, annotators=1,
 # in a script: card = asyncio.run(validate(...)) inside your main coroutine, as above
 
 card.usable("data_privacy")             # beats the constant judge and reaches the floor
-open("card.json", "w").write(card.to_json())
-open("card.md", "w").write(card.to_markdown())
+Path("card.json").write_text(card.to_json(), encoding="utf-8")
+Path("card.md").write_text(card.to_markdown(), encoding="utf-8")
 ```
 
 A case is `{"id", "criterion", "prompt", "response", "expected": {"q1": true, ...}}`
