@@ -4,10 +4,11 @@ One card per judge model. An entry is a validated criterion (e.g. "transparency@
 or a derived view (e.g. "ai_disclosure@0"). Each entry gives the agreement with the
 ground truth, Cohen's kappa, sensitivity and specificity (positive class =
 violation), with case-bootstrap CIs and, for small samples, Wilson and
-Clopper-Pearson intervals; the comparison with the constant judge (always
-"compliant"), with a Holm-adjusted p within its family (the validated criteria; the
-derived views); and the verdict: "usable" only if the judge beats the constant judge
-and its agreement reaches the floor.
+Clopper-Pearson intervals; the comparison with the better of the two constant
+judges (always "compliant", always "violation") on the entry's cases, with a
+Holm-adjusted p within its family (the validated criteria; the derived views); and
+the verdict: "usable" only if the judge beats that constant judge and its agreement
+reaches the floor.
 
 The card says how well the judge agrees with the ground truth supplied. It says
 nothing about the quality of that ground truth, and a usable criterion is still an
@@ -24,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from .criteria import CRITERIA, DERIVED_VIEWS, INDICATOR_NOTICE, Observability
 from .schemas import StackFingerprint
 
-CARD_VERSION = "judge-card@1"
+CARD_VERSION = "judge-card@2"
 
 SCOPE_NOTE = (
     "Measures agreement with the ground truth supplied, on this corpus and this stack. "
@@ -37,6 +38,8 @@ EXACT_RULE = (
 )
 
 Verdict = Literal["usable", "not_usable"]
+# The constant judge an entry is compared with (ConstantComparison.baseline)
+Baseline = Literal["always_compliant", "always_violation"]
 
 # Why an entry is not usable
 REASON_NOT_BETTER = "not_better_than_constant"
@@ -77,11 +80,21 @@ class ExactIntervals(_Frozen):
 class ConstantComparison(_Frozen):
     """Judge agreement minus the agreement of the constant judge, per case.
 
+    The constant judge (baseline) is the better of "always compliant" and "always
+    violation" on the entry's cases, chosen from the ground truth alone (a tie keeps
+    "always compliant"). It is chosen once per entry and stays fixed during the
+    bootstrap: resampling cases does not re-choose it. constant_agreement is the
+    baseline's agreement; always_compliant_agreement and always_violation_agreement
+    are both, for reading.
+
     estimate and ci95 are unadjusted; p_holm and ci_bonferroni are adjusted over the
     entry's family (family_size): the validated criteria, or the derived views.
     """
 
+    baseline: Baseline
     constant_agreement: float
+    always_compliant_agreement: float
+    always_violation_agreement: float
     estimate: float
     ci95: tuple[float, float]
     p_two_sided: float
@@ -144,7 +157,9 @@ class ValidationSettings(_Frozen):
     agreement_floor: float
     seeds: str = "<statistic>:<judge model>:<entry ref>"
     verdict_rule: str = (
-        "usable if the judge beats the constant judge (positive difference and Holm-adjusted "
+        "usable if the judge beats the constant judge (the better of always compliant and "
+        "always violation on the entry's cases, fixed during the bootstrap: positive "
+        "difference and Holm-adjusted "
         "p below alpha, within its family: the validated criteria, or the derived views) and "
         "its agreement reaches the floor. The Holm p decides; the Bonferroni-adjusted CI "
         "reports the magnitude, and when it touches or crosses 0 the entry stays usable "
@@ -199,6 +214,11 @@ class JudgeCard(_Frozen):
 # ── Markdown ─────────────────────────────────────────────────────────────────
 
 
+def _constant(vc: ConstantComparison) -> str:
+    tag = "C" if vc.baseline == "always_compliant" else "V"
+    return f"{_pct(vc.constant_agreement)} ({tag})"
+
+
 def _pct(x: float | None) -> str:
     return "n/a" if x is None else f"{100 * x:.1f}"
 
@@ -248,8 +268,10 @@ def render_markdown(card: JudgeCard) -> str:
         "",
         "## Entries",
         "",
-        "Percentages; 95% case-bootstrap CI in brackets. Δ = judge agreement minus the "
-        "constant judge's, with its Bonferroni-adjusted CI and Holm-adjusted p.",
+        "Percentages; 95% case-bootstrap CI in brackets. Constant = the better of the two "
+        "constant judges on the entry's cases (C: always compliant, V: always violation), "
+        "fixed during the bootstrap. Δ = judge agreement minus the constant judge's, with "
+        "its Bonferroni-adjusted CI and Holm-adjusted p.",
         "",
         "| entry | label | observed on | cases | agreement | κ | sensitivity | "
         "specificity | constant | Δ vs constant | p (Holm) | verdict |",
@@ -262,7 +284,7 @@ def render_markdown(card: JudgeCard) -> str:
         lines.append(
             f"| `{e.ref}` | {e.label} | {e.observability} | {e.n_cases} | {_est(e.agreement)} | "
             f"{_est(e.kappa)} | {_est(e.sensitivity)} | {_est(e.specificity)} | "
-            f"{'n/a' if vc is None else _pct(vc.constant_agreement)} | {delta} | "
+            f"{'n/a' if vc is None else _constant(vc)} | {delta} | "
             f"{'n/a' if vc is None else f'{vc.p_holm:.4f}'} | **{e.verdict.replace('_', ' ')}** |"
         )
     lines += [

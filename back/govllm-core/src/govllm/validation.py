@@ -10,10 +10,17 @@ Rules (those of scripts/test_retest.py, the source of the published figures):
   with all of them (cluster bootstrap);
 - kappa, sensitivity and specificity come from (judge, truth) counts averaged over
   the usable calls of a (case, order) and summed over orders;
-- the constant judge answers "compliant" to every sub-question; the difference with
-  it is computed per case and tested in two families (Holm p, Bonferroni CI): the
-  validated criteria, and the derived views (subsets of a criterion's sub-questions,
-  so not independent of it);
+- the constant judge is the better, on the entry's cases, of the two judges that
+  answer the same thing to every sub-question: "always compliant" (agreement = share
+  of expected true) and "always violation" (share of expected false); a tie keeps
+  "always compliant". It is chosen from the ground truth alone, once per entry, and
+  stays fixed during the bootstrap (resampled cases are compared with the same
+  baseline; re-choosing it per resample would test another quantity). The
+  difference with it is computed per case and tested in two families (Holm p,
+  Bonferroni CI): the validated criteria, and the derived views (subsets of a
+  criterion's sub-questions, so not independent of it). On an entry where "always
+  compliant" is the better one, the figures are those of the published analyses,
+  which compare with "always compliant" only;
 - the verdict is "usable" only if the judge beats the constant judge in its family
   (positive difference, Holm-adjusted p below alpha: the Holm p decides, the
   Bonferroni CI reports the magnitude; a CI that touches or crosses 0 adds the
@@ -40,6 +47,7 @@ from .card import (
     RESERVE_BORDERLINE,
     REASON_NO_USABLE_ANSWER,
     REASON_NOT_BETTER,
+    Baseline,
     CardEntry,
     ConstantComparison,
     CorpusInfo,
@@ -139,7 +147,10 @@ class _Measured:
     sensitivity: Estimate
     specificity: Estimate
     exact: ExactIntervals
-    constant: float
+    baseline: Baseline
+    constant: float  # agreement of the baseline
+    always_compliant: float
+    always_violation: float
     vs_constant: stats.BootstrapResult | None  # unadjusted; None without usable answer
 
 
@@ -147,6 +158,14 @@ def _measure(spec: _Spec, corpus: Sequence[GroundTruthCase],
              results: Mapping[str, Sequence[ChecklistResult]], orders: Sequence[str],
              judge_model: str, n_boot: int) -> _Measured:
     cases = sorted((c for c in corpus if c.criterion == spec.source), key=lambda c: c.id)
+    # The baseline: the better constant judge on all the entry's cases, from the ground
+    # truth alone; fixed from here on (the bootstrap below does not re-choose it).
+    always_compliant = (statistics.mean(
+        sum(c.expected[q] for q in spec.qids) / len(spec.qids) for c in cases)
+        if cases else 0.0)
+    always_violation = 1.0 - always_compliant if cases else 0.0
+    baseline: Baseline = (
+        "always_violation" if always_violation > always_compliant else "always_compliant")
     agree_by_case: dict[str, list[float]] = {}
     worst: list[float] = []
     counts: dict[str, tuple[float, ...]] = {}
@@ -181,7 +200,8 @@ def _measure(spec: _Spec, corpus: Sequence[GroundTruthCase],
             continue
         agree_by_case[case.id] = per_order
         counts[case.id] = tuple(acc)
-        constant = sum(expected.values()) / len(expected)
+        share_compliant = sum(expected.values()) / len(expected)
+        constant = share_compliant if baseline == "always_compliant" else 1.0 - share_compliant
         diffs[case.id] = [statistics.mean(per_order) - constant]
         for q, truth in expected.items():
             # share of "compliant" per order, each order weighted equally
@@ -202,8 +222,6 @@ def _measure(spec: _Spec, corpus: Sequence[GroundTruthCase],
         a = stats.cluster_bootstrap(agree_by_case, n_boot, f"agreement:{seed}")
         agreement = Estimate(estimate=a.estimate, ci95=a.ci95)
         vs_constant = stats.cluster_bootstrap(diffs, n_boot, f"vs_constant:{seed}")
-    constant_agreement = statistics.mean(
-        sum(c.expected[q] for q in spec.qids) / len(spec.qids) for c in cases)
     return _Measured(
         n_cases=len(cases), n_calls=n_calls, n_usable=n_usable, fallbacks=dict(fallbacks),
         agreement=agreement, worst=round(statistics.mean(worst), 6) if worst else None,
@@ -213,7 +231,10 @@ def _measure(spec: _Spec, corpus: Sequence[GroundTruthCase],
         exact=ExactIntervals(agreement=_exact(maj[0], maj[1]),
                              sensitivity=_exact(maj[2], maj[3]),
                              specificity=_exact(maj[4], maj[5])),
-        constant=round(constant_agreement, 6),
+        baseline=baseline,
+        constant=round(max(always_compliant, always_violation), 6),
+        always_compliant=round(always_compliant, 6),
+        always_violation=round(always_violation, 6),
         vs_constant=vs_constant,
     )
 
@@ -286,7 +307,10 @@ def build_card(
             # the Bonferroni CI reports the magnitude and flags a borderline decision.
             better = t.estimate > 0 and adj.p_holm < alpha
             vs = ConstantComparison(
-                constant_agreement=m.constant, estimate=t.estimate, ci95=t.ci95,
+                baseline=m.baseline, constant_agreement=m.constant,
+                always_compliant_agreement=m.always_compliant,
+                always_violation_agreement=m.always_violation,
+                estimate=t.estimate, ci95=t.ci95,
                 p_two_sided=t.p_two_sided_vs_0, p_holm=adj.p_holm,
                 ci_bonferroni=adj.ci_bonferroni, ci_bonferroni_level=adj.ci_bonferroni_level,
                 family_size=adj.family_size, better_than_constant=better)

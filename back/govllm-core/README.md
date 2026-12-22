@@ -182,9 +182,12 @@ For each validated criterion of the corpus, and each derived view, the card give
 - **exact intervals** for small samples: Wilson and Clopper-Pearson on the judge's
   majority answer per case and sub-question (each order weighted equally, a tie
   counts as an error);
-- the **comparison with the constant judge**, the one that always answers
-  "compliant": the difference per case, its Holm-adjusted p and Bonferroni-adjusted
-  CI within its family. There are two families: the validated criteria, and the
+- the **comparison with the constant judge**: the better, on the entry's cases, of
+  the judge that always answers "compliant" and the judge that always answers
+  "violation" (`baseline`; a tie keeps "always compliant"). It is chosen from the
+  ground truth alone, once per entry, and stays fixed during the bootstrap. The card
+  gives the difference per case, its Holm-adjusted p and Bonferroni-adjusted CI
+  within its family. There are two families: the validated criteria, and the
   derived views (subsets of a criterion's sub-questions, so not independent of it);
 - the **verdict**: `usable` only if the judge beats the constant judge **and** its
   agreement reaches the floor (`agreement_floor`, default 0.75); otherwise
@@ -234,10 +237,12 @@ Each score-mode value that then passes carries the reserve "card measured in
 checklist mode": the verdict is applied to it as an assumption, not a measurement.
 
 **An abstention is a result.** It means the judge is not shown to do better than a
-judge that always answers "compliant" on this criterion: its answers there carry no
+judge that always gives the same answer ("compliant", or "violation", whichever
+agrees more with the ground truth) on this criterion: its answers there carry no
 evidence. It is neither an outage nor a pass, and it is never turned into
 "compliant". Expect abstentions where the ground truth is small or unbalanced: on
-the project's corpus, `prompt_injection` (9 cases, mostly compliant answers).
+the project's corpus, `prompt_injection` (9 cases, mostly compliant answers) and
+`human_oversight` (10 cases, mostly violations).
 
 ## Statistics
 
