@@ -1,6 +1,8 @@
 # Benchmark — govllm
 
-Fixed-output multi-model × multi-judge evaluation. 48 prompts across 6 use cases and 4 governance profiles. 768 scored entries (48 × 4 generators × 4 judges).
+Fixed-output multi-model × multi-judge evaluation. 48 prompts across 6 use cases and 5 governance profiles. 768 scored entries (48 × 4 generators × 4 judges).
+
+> **Provenance.** The 4 × 4 block was run in May 2026 and the 8-model extension in August 2026 (`run_at` in `results/*.json`). No inference stack is recorded in these files, and they have not been re-run on the pinned stack. Treat the findings below as indicative.
 
 ## Structure
 
@@ -124,13 +126,13 @@ Completed. Results in `docs/benchmark/analysis/`:
 | # | Finding | Result |
 |---|---|---|
 | 1 | Domain-specific profiles vs quality-baseline profile | Hard prompts: +5.7 pp, Bonferroni CI [−0.9, +12.2], Holm p = 0.12 across the 4 difficulty tiers — **not significant** (12 prompts from different use cases); easy prompts: −0.6 pp. Source: `summary.json` → `analysis_1.by_difficulty_tests` |
-| 2 | Model size vs score correlation | Pearson r = −0.39 (n=4, indicative) — smallest model (qwen3:1.7b, 1.7B) ranks 2nd |
+| 2 | Model size vs score correlation | Depends on the aggregation rule (n = 4, indicative). Mean score per generator, nominal sizes (`size_b_nominal` in `models.json`): r = −0.39 with self-evaluations (v1 rule), −0.21 without. qwen3:1.7b (1.7B) ranks 2nd with self-evaluations, 3rd without. On 8 × 8: −0.42 (without self-evaluations) to +0.38 (with self-evaluations, lfm2.5 not used as a judge) with nominal sizes; −0.56 to +0.43 under the same two rules with the sizes reported by Ollama (`size_b`). No stable relation between parameter count and score. Rule: for each generator, mean `score` over the `status: OK` entries of `results/{generator}_{judge}.json` for the judges retained, then Pearson r against the size in `models.json`; a self-evaluation is a file where generator and judge are the same model. `summary.json` → `analysis_2` gives −0.3887 because it rounds the means to 4 decimals first |
 | 3 | Inter-judge disagreement | Top discriminator: `ana_hard_01` (σ=0.256); hard/adversarial prompts concentrate disagreement |
 | 4 | Intra-judge variance by domain | phi4-mini: extreme variance on `analysis` (σ=0.29); `translation` most stable (σ≤0.023) |
 | 5 | Family bias matrix | No significant self-preference among these 4 models (formal test, see *8-model extension* below — not true of every model) |
 | 6 | Self vs cross evaluation | gemma3:4b self=0.849 vs cross=0.955 (bias=−0.106); phi4-mini bias=−0.024 |
 
-**Judge reliability classification** (from `judge_reliability.json`):
+**Judge reliability classification** (from `judge_reliability.json`). **v1, May 2026 runs, not reproducible.**
 
 | Judge | Agreement (GT) | Consistency | Classification |
 |---|---|---|---|
@@ -138,6 +140,8 @@ Completed. Results in `docs/benchmark/analysis/`:
 | qwen3:1.7b | 60.2% | 92.6% | CALIBRATED_BUT_STRICT |
 | gemma3:4b | 66.3% | 69.1% | UNRELIABLE |
 | mistral:7b | 51.5% | 92.7% | UNRELIABLE |
+
+On the reproducible runs, qwen3:1.7b is at 50.2% (`docs/ground_truth/analysis/test_retest.json`), below the 60% threshold (`AGREEMENT_THRESHOLDS` in `scripts/judge_reliability.py`), hence UNRELIABLE.
 
 Scripts: `scripts/analyze_benchmark.py` → `summary.json`; `scripts/judge_reliability.py` → `judge_reliability.json`.
 
@@ -158,6 +162,6 @@ On the 4 paper models, no judge shows significant self-preference (all estimates
 
 Reliability classes depend on the generator set (more generators → more level-2 rows): on 8 generators, `gemma3:4b` moves from UNRELIABLE to CALIBRATED_BUT_STRICT (consistency 69.1% → 70.2%). Treat the classes near thresholds as indicative.
 
-**Few-shot calibration** (supplementary — ground truth corpus, not benchmark pipeline):
+**Few-shot calibration** (supplementary — ground truth corpus, not benchmark pipeline; May 2026 runs, not reproduced on the pinned stack):
 
 Injecting 5 annotated examples per criterion into the checklist judge prompt gives positive point estimates on 3 of 4 judges (gemma3:4b, phi4-mini, mistral:7b) and none on qwen3:1.7b, but **no gain is statistically significant** after correction for multiple comparisons with 24 evaluable cases (largest: gemma3:4b +12.5 pp, paired; Bonferroni CI over the 4 judges [−2.1, +28.1], Holm p = 0.16). See [`docs/ground_truth/README.md`](../ground_truth/README.md#few-shot-calibration-finding-10) for details and per-criterion breakdown.
