@@ -40,6 +40,23 @@ jobs:
         working-directory: back/evaluation
         run: ../.venv/bin/python -m pytest tests -q -p no:cacheprovider --ignore=tests/integration
 
+  # Backup scripts (fake docker, no database) and analysis scripts. Windows as well: the
+  # scheduled task runs there, and stopping a process tree works differently.
+  scripts:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Tests of scripts/
+        run: uv run --no-project --with pytest python -m pytest scripts/tests -q -p no:cacheprovider
+
   # The govllm library (back/govllm-core): built as a wheel, installed in a clean
   # virtual environment, tested against the installed wheel (not the sources).
   # 3.11 = minimum supported version, with the lowest allowed pydantic and httpx; 3.14 = latest.
