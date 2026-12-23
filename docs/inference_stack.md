@@ -1,12 +1,18 @@
 # Inference stack: pinned versions, model digests, backup and restore
 
-Judge verdicts depend on the exact model files **and** on the inference server version. In October 2026, we re-ran the May 2026 ground-truth evaluations of phi4-mini and gemma3:4b with:
-- byte-identical prompts;
+Judge verdicts depend on the exact model files, on the inference server version **and** on the request parameters. In October 2026, we re-ran the May 2026 ground-truth evaluations of phi4-mini and gemma3:4b with:
+- the same prompts (proven for gemma3:4b on the 22 cases replayed, very likely for phi4-mini: [evidence](ground_truth/corpus_encoding_2026-12.md));
 - the same model files (downloaded once, on 2026-05-14);
 - the same parsing rule;
 - temperature 0.
 
-The only change was a newer Ollama release, and 7 and 17 of the 49 cases changed verdict. On a fixed stack, replaying the same sequence of calls after reloading the model gives identical verdicts for 7 of the 8 judges (`scripts/test_retest.py`, `docs/ground_truth/analysis/test_retest.json`): each repetition reloaded the judge, then ran its 49 calls one after another, in the same order. Hence the following rules:
+7 and 17 of the 49 cases changed verdict. Two things had changed, and their effects have not been separated:
+- the Ollama release (0.23.4 in May, 0.32.15 in October);
+- the request parameters. The code of 14 May sent neither `max_tokens` nor `num_ctx` (`num_ctx: 8192` was set from 19 May); in October these judges get `max_tokens: 400` and `num_ctx: 8192`. For qwen3:1.7b, `think: false` was added as well.
+
+The May configuration on Ollama 0.23.4 gives back the May answers of gemma3:4b and qwen3:1.7b (see below), which shows that the stack as a whole explains the difference, not which part of it.
+
+On a fixed stack, replaying the same sequence of calls after reloading the model gives identical verdicts for 7 of the 8 judges (`scripts/test_retest.py`, `docs/ground_truth/analysis/test_retest.json`): each repetition reloaded the judge, then ran its 49 calls one after another, in the same order. Hence the following rules:
 - the two images below are pinned by digest;
 - every judge call records the Ollama version and the model digest;
 - the model files are backed up outside Docker.
