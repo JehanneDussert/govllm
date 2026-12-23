@@ -20,6 +20,10 @@ services:
     container_name: ollama
     ports:
       - "11434:11434"
+    environment:
+      # No call to ollama.com (list of recommended models every few hours, cloud models).
+      # Effect on the judges' answers: docs/inference_stack.md
+      OLLAMA_NO_CLOUD: "1"
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
