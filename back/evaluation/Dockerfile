@@ -22,12 +22,13 @@ COPY govllm-core/ ./govllm-core/
 # public certificate only.
 ARG EXTRA_CA_CERT=""
 
-# Install runtime deps for this service (from locked versions, no dev extras)
+# Install this service's deps from locked versions, its dev group (pytest) included:
+# tests/integration/run.sh and `docker exec evaluation python -m pytest` run in this image
 RUN if [ -n "$EXTRA_CA_CERT" ]; then \
         printf '%s\n' "$EXTRA_CA_CERT" | cat /etc/ssl/certs/ca-certificates.crt - > /tmp/ca-bundle.pem \
         && export SSL_CERT_FILE=/tmp/ca-bundle.pem; \
     fi \
-    && uv sync --frozen --package evaluation --no-dev --no-install-project \
+    && uv sync --frozen --package evaluation --no-install-project \
     && rm -f /tmp/ca-bundle.pem
 
 # Copy service source (invalidates only this layer on code changes)
