@@ -17,7 +17,8 @@ sh back/evaluation/tests/integration/run.sh -k drift   # extra pytest arguments 
 |---|---|---|
 | `govllm-itest-pg` | PostgreSQL 16, data on tmpfs | port 5433, database `govllm_itest`, `cluster_name=govllm-itest`, password generated per run |
 | `govllm-itest-redis` | Redis 7, no persistence | port 6380 |
-| runner | `infra-evaluation` image (no rebuild), code mounted from this checkout | — |
+| runner | `infra-evaluation` image (no rebuild; `ITEST_IMAGE` for another one), this checkout mounted read-only on `/repo` | — |
+| `govllm-itest-decoy` | PostgreSQL 16 started after the tests, to prove that the guards hold (below) | same user, password, port and database as the test instance, but no `cluster_name` |
 
 Isolation:
 - **Private network:** all three containers sit on a network created with `--internal` for this run. It has no route to the deployment's containers (`langfuse-db`, `redis`) or to the outside.
@@ -31,7 +32,13 @@ Isolation:
    - `asyncpg.create_pool` and `asyncpg.connect` are wrapped. Each PostgreSQL connection, on every acquire from the pool, must report `current_database() = govllm_itest`, `cluster_name = govllm-itest`, `inet_server_port() = 5433` and the test schema. Otherwise the run aborts (`pytest.exit`, code 3) before any statement.
    - Before any flush, the Redis server must report port 6380.
 
-Negative check (2026-10-26): with a PostgreSQL of the same name, port and database but another `cluster_name`, the run aborts on the first connection (exit code 3, no table created).
+## Proof that the guards hold
+
+Checked on every run, in CI too:
+
+- **`run.sh`, last step:** the tests are started against a decoy PostgreSQL that holds rows and accepts writes. With the settings of a deployment, every test is skipped. With the test settings but the decoy answering in place of the test instance, the run aborts (exit code 3). The content and write counters of the decoy must not change.
+- **`test_isolation.py`:** the test network reaches neither the deployment's containers nor the ports they publish on the host. This check means something only on a machine where the stack is running.
+- **`tests/test_integration_guard.py`** (no Docker needed): with a real host, database, schema or Redis in the settings, every test is skipped and no connection is opened.
 
 ## Proving that the real database received no write
 

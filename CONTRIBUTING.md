@@ -82,7 +82,7 @@ Frontend is a single Vue 3 + TypeScript app under `front/`, calling all three se
 
 ## Development conventions
 
-These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull request and every push to `main`) runs ruff, the unit and golden tests of the evaluation service, the library tests against its installed wheel and the backend image builds; it does not check these conventions:
+These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull request and every push to `main`) runs ruff, the unit, golden and integration tests of the evaluation service, the library tests against its installed wheel and the backend image builds; it does not check these conventions:
 
 - **One concern per change, diff before writing.** Don't bundle unrelated fixes into one PR.
 - **`shared/` is the source of truth** for anything used by more than one microservice — never duplicate a schema or config helper across services.
