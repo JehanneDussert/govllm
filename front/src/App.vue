@@ -81,7 +81,7 @@ useIntervalFn(checkHealth, 30000)
 </template>
 
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&display=swap');
+@import url('./assets/fonts/fonts.css');
 
 *,
 *::before,
