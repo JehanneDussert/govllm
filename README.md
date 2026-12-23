@@ -40,7 +40,9 @@ Request → Governance profile → LLM-as-a-judge scoring → Dynamic routing �
                     └──────────── metrics refine criteria ─────┘
 ```
 
-No data leaves your infrastructure. Local models via Ollama. Observable via Grafana and Prometheus.
+Prompts, responses and scores stay on your infrastructure: with the default configuration, generation and evaluation run on local models through Ollama. Observable via Grafana and Prometheus.
+
+Internet access is needed to install: container images, packages and model files are downloaded from their public registries. After that, Ollama still asks ollama.com for a list of recommended models from time to time; this request is not part of any evaluation. The bundled Caddy configuration serves plain HTTP; if you give it a domain name, it contacts a certificate authority (Let's Encrypt by default) to obtain and renew the certificate.
 
 ---
 
@@ -311,7 +313,7 @@ govllm/
 
 **Cold start.** On a new installation no model has evaluations, so the gate refuses every model. To build the first evaluations: switch the chat to MANUAL and use a model (each answer is evaluated; a warning shows that the model is not yet eligible) until it has `min_evaluations` evaluations for the use case, after which AUTO routing can recommend it. Qualification through the test zone and the SAS on a fixed prompt set will provide the same path without manual use (lifecycle PR, in progress).
 
-**Local evaluation judge.** Scoring runs on Ollama — sovereign and usable in air-gapped or regulated environments (public sector, healthcare, finance). No response data sent to external APIs.
+**Local evaluation judge.** Scoring runs on Ollama, on your own infrastructure: no prompt or response is sent to an external API. Once the images and models are downloaded, evaluation itself needs no internet access. A fully air-gapped installation requires transferring them beforehand and has not been tested end to end.
 
 **Profile-driven routing.** Switching a governance profile at runtime updates which criteria are active and their weights. The routing layer reads the active profile from Redis at inference time and recommends the best-scoring model for that profile and use case.
 
