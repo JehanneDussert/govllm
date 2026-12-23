@@ -26,6 +26,10 @@ All the containers sit on a Docker network created with `--internal`: no route t
 
 The deployment is only **read**, once, at start: `pg_dump` of one table and `redis GET` of one key.
 
+## Checking `OLLAMA_NO_CLOUD=1`
+
+`check_no_cloud.py` compares the judges' raw answers without, with, then again without the variable (docs/inference_stack.md, "Cloud features off"). `--dry-run` checks the configurations without calling a model.
+
 ## What every run records
 
 - **Per entry or call** (`inference_stack`): the Ollama version, the model digest, and the `num_thread` / `num_ctx` that LiteLLM applies (`GET /config/inference-stack`, read from LiteLLM's `/model/info`).
