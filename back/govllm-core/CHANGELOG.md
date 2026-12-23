@@ -5,10 +5,10 @@ All notable changes to the `govllm` package are listed here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/). Release candidates (`rcN`) go to
 TestPyPI, final releases to PyPI. A tag `govllm-v<version>` marks each release.
 
-## [0.1.0rc1] - unreleased
+## [0.1.0] - 2026-12-23
 
-First release candidate of GovLLM as a Python package. Alpha: the API may still
-change before 0.1.0.
+First release of GovLLM as a Python package. Alpha: the API may still change.
+Same content as 0.1.0rc1, published to TestPyPI on 2026-12-22.
 
 ### Added
 
@@ -51,7 +51,7 @@ change before 0.1.0.
   Bonferroni adjustments.
 - Type hints for the whole public API (`py.typed`, checked with `mypy --strict`).
 
-### Changed (before the release candidate was tagged)
+### Changed (before the first tag)
 
 - **The constant judge is the better of two.** `validate` compared a judge only with
   the judge that always answers "compliant". On a corpus where most expected answers
@@ -133,4 +133,4 @@ the lowest allowed versions of both, and on Python 3.14.
 
 EUPL-1.2.
 
-[0.1.0rc1]: https://github.com/JehanneDussert/govllm/tree/govllm-v0.1.0rc1/back/govllm-core
+[0.1.0]: https://github.com/JehanneDussert/govllm/tree/govllm-v0.1.0/back/govllm-core
