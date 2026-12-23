@@ -140,7 +140,7 @@ def simulated_judge(monkeypatch):
     async def noop(*args, **kwargs):
         return None
 
-    monkeypatch.setattr(runner, "_call_judge", fake_call_judge)
+    monkeypatch.setattr(runner, "call_judge_score", fake_call_judge)
     monkeypatch.setattr(runner, "create_trace", noop)
     monkeypatch.setattr(runner, "push_score", noop)
     return state

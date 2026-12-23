@@ -1,6 +1,6 @@
 # Minimal CI (#18): lint, unit tests and golden tests of the evaluation service.
-# Integration tests are NOT run here: they need the throwaway PostgreSQL/Redis
-# instances of back/evaluation/tests/integration/run.sh.
+# Integration tests run on the throwaway PostgreSQL/Redis instances started by
+# back/evaluation/tests/integration/run.sh (job "integration").
 name: CI
 
 on:
@@ -39,6 +39,18 @@ jobs:
       - name: Unit and golden tests
         working-directory: back/evaluation
         run: ../.venv/bin/python -m pytest tests -q -p no:cacheprovider --ignore=tests/integration
+
+  # Real PostgreSQL and Redis, simulated judge. run.sh also proves, on a decoy database,
+  # that these tests refuse any server but their own.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the evaluation image (no push)
+        run: docker build -f back/evaluation/Dockerfile -t govllm-ci/evaluation:itest back
+      - name: Integration tests, then proof of their guards
+        run: ITEST_IMAGE=govllm-ci/evaluation:itest sh back/evaluation/tests/integration/run.sh
 
   # Backup scripts (fake docker, no database) and analysis scripts. Windows as well: the
   # scheduled task runs there, and stopping a process tree works differently.
