@@ -119,7 +119,8 @@ The ground truth corpus (49 annotated cases across 5 regulatory criteria) is the
 
 ```bash
 make gt-seed          # (re)creates the corpus tables and seeds all 49 cases from docs/ground_truth/corpus.json
-                      # destructive: drops existing results and regenerates case ids — fresh setups only
+                      # regenerates case ids; refuses if results exist or if the corpus text is badly
+                      # encoded. To delete the results: make gt-seed ARGS="--erase-results"
 make gt-run           # runs the corpus against the configured judges, original question order
 make gt-log           # tails the run log
 make gt-status         # lists active runs

@@ -198,7 +198,9 @@ Results of the run of 2026-10-23/25 (Ollama 0.32.15):
 The unified entry point is `back/evaluation/scripts/groundtruth.py`. Run from inside the evaluation container or via `make gt-*` targets from the project root.
 
 ```bash
-# Seed the corpus (drops and recreates tables; reads docs/ground_truth/corpus.json)
+# Seed the corpus (drops and recreates tables; reads docs/ground_truth/corpus.json).
+# Refuses if results exist or if the corpus text is badly encoded; to delete the results:
+# make gt-seed ARGS="--erase-results"
 make gt-seed
 
 # Run all 4 judges — 3 orderings (per-judge skip logic: safe to interrupt and resume)
@@ -215,7 +217,7 @@ make gt-summary
 
 Direct script usage (inside container):
 ```bash
-python groundtruth.py seed                            # DROP+CREATE + 49 cases from corpus.json
+python groundtruth.py seed                            # DROP+CREATE + 49 cases (refuses if results exist: --erase-results)
 python groundtruth.py run                             # original order
 python groundtruth.py run --order reversed            # reversed
 python groundtruth.py run --order permuted            # permuted (q2→q4→q1→q3)
