@@ -5,7 +5,7 @@ All notable changes to the `govllm` package are listed here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/). Release candidates (`rcN`) go to
 TestPyPI, final releases to PyPI. A tag `govllm-v<version>` marks each release.
 
-## [0.1.0] - 2026-12-22
+## [0.1.0] - 2026-12-23
 
 First release of GovLLM as a Python package. Alpha: the API may still change.
 Same content as 0.1.0rc1, published to TestPyPI on 2026-12-22.
