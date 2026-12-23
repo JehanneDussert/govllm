@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -156,11 +157,11 @@ def test_rotation_ignores_failures(box):
     assert complete == [f"20251201_000{i}" for i in range(2, 8)] + ["20260101_0001"]
 
 
-def launch(tmp_path, body, name="backup_db.sh"):
+def launch(tmp_path, body, name="backup_db.sh", **env):
     shutil.copy(SCRIPTS / "backup_task.py", tmp_path)
     (tmp_path / name).write_text(body, encoding="utf-8", newline="\n")
     e = dict(os.environ, GOVLLM_BASH=BASH, GOVLLM_ALERT_DIR=str(tmp_path), GOVLLM_NO_MESSAGE_BOX="1",
-             BACKUP_DIR=str(tmp_path))
+             BACKUP_DIR=str(tmp_path), **env)
     r = subprocess.run([sys.executable, str(tmp_path / "backup_task.py")], env=e, timeout=60)
     return r.returncode, tmp_path / "GOVLLM BACKUP FAILED.txt"
 
@@ -178,3 +179,33 @@ def test_launcher_path_with_spaces(tmp_path):
     d.mkdir()
     code, alert = launch(d, "exit 0\n")
     assert code == 0 and not alert.exists()
+
+
+def test_alert_without_a_copy(tmp_path):
+    (tmp_path / "daily" / "20260101_2200").mkdir(parents=True)  # an earlier copy
+    (tmp_path / "daily" / "20260101_2200" / "MANIFEST.sha256").touch()
+    _, alert = launch(tmp_path, "exit 1\n")
+    assert "There is no new copy" in alert.read_text(encoding="utf-8")
+
+
+def test_alert_when_only_a_later_step_failed(tmp_path):
+    body = 'cd "$(dirname "$0")" && mkdir -p daily/20260102_2200 && touch daily/20260102_2200/MANIFEST.sha256; exit 1\n'
+    _, alert = launch(tmp_path, body)
+    text = alert.read_text(encoding="utf-8")
+    assert "daily/20260102_2200" in text and "later step" in text and "no new copy" not in text
+
+
+@pytest.mark.parametrize("orphan", [False, True], ids=["child", "orphan"])
+def test_blocked_child_does_not_block_the_alert(tmp_path, orphan):
+    """The child inherits stderr and never ends; as an orphan, its parent is gone too."""
+    child = 'while :; do echo x >> beat; sleep 0.2; done'
+    body = 'cd "$(dirname "$0")"\n' + (f"( ( {child} ) & )\n" if orphan else f"( {child} ) &\n") + "sleep 300\n"
+    start = time.monotonic()
+    code, alert = launch(tmp_path, body, GOVLLM_BACKUP_TIMEOUT_S="8")
+    assert time.monotonic() - start < 40
+    assert code == 124 and "stopped after" in alert.read_text(encoding="utf-8")
+    beat = tmp_path / "beat"
+    size = beat.stat().st_size
+    assert size > 0  # the child did start
+    time.sleep(2)
+    assert beat.stat().st_size == size, "the child survived"

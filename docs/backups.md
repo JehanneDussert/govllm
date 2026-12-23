@@ -20,7 +20,7 @@ The dumps are taken inside the `langfuse-db` container and copied out with `dock
 
 - **A copy is all or nothing.** It is written in `partial/` and moved to `daily/` only once both dumps are readable by `pg_restore --list` and every file has the same hash as in the container.
 - **Errors go to `backup.log`**, with the step that failed. The script tries once more after 90 seconds, then exits with an error.
-- **Alert:** the scheduled task leaves `GOVLLM BACKUP FAILED.txt` on the Desktop (removed by the next successful backup) and shows a message box.
+- **Alert:** the scheduled task leaves `GOVLLM BACKUP FAILED.txt` on the Desktop (removed by the next successful backup) and shows a message box. It says whether a new copy exists: a failed restore test or rotation leaves the copy of the day in place. After 45 minutes, a blocked backup is stopped with all its child processes, then the alert is given.
 - A successful run ends with `backup <stamp> done (checked)`.
 
 On 18, 20 and 21 December 2026, three backups stopped within seconds and nothing reported it. Probable cause, not proven: the task opened a terminal window, and closing it stopped the script. The task now runs without a window.
