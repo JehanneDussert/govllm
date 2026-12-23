@@ -10,9 +10,16 @@ dependencies = [
     "pydantic-settings>=2.5.2",
     "redis>=5.0.0",
     "asyncpg>=0.29.0",
-    "deepeval>=3.8.9",
     "shared",
     "govllm",
+]
+
+# Test tools. The image installs them too: the integration tests
+# (tests/integration/run.sh) run inside it.
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
 ]
 
 [tool.uv.sources]
