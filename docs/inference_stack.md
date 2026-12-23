@@ -54,7 +54,11 @@ bash scripts/isolated_stack/down.sh
 ```
 
 - **Method:** the same calls in three passes (without the variable, with it, without it again), 8 judges, 10 cases (2 per criterion), 240 calls. Ollama is recreated before each judge of each pass.
-- **Rule, fixed before the run:** the variable is adopted only if the raw answers of all 8 judges are identical in the three passes.
+- **Rule, fixed on 2026-12-23, before any run.** The variable is adopted only if both conditions hold:
+  - *7 repeatable judges:* identical raw answers in the three passes. In the test-retest, their five runs were identical (`five_runs_identical` in `test_retest.json`).
+  - *ministral-3:8b, reported separately:* its verdicts with the variable differ from each of the two passes without it on at most **2 of the 10 cases** (5 of 49 if every case is run). This is the largest difference between two of its five published runs, on the same cases.
+- **Why a separate rule for ministral-3:8b:** on a fixed stack, its raw text changes on 47 of the 49 cases over the five published runs, and its verdicts on 7 (rows `retest-orig-r1` to `r5` of `groundtruth_results`; `cases_with_any_flip` in `test_retest.json`). Requiring identical text would refuse the variable whatever its effect. Requiring no more differences than between the two passes without the variable would raise a false alarm in 12 of the 60 possible orderings of three published runs (10 cases), because two runs are often identical while a third is not.
+- **Limit:** for ministral-3:8b, 10 cases allow only a coarse check. Staying within the limit does not prove that the variable has no effect on it.
 - **Result: not run yet.** Until it is, the variable must not be deployed. Every published run was made without it.
 
 ## May 2026 runs: reproduced on Ollama 0.23.4

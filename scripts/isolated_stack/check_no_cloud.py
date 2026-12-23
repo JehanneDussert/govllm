@@ -13,11 +13,15 @@ again (after). The third one tells an effect of the variable from ordinary varia
 runs. Ollama is recreated before each judge of each pass, so every sequence starts from an empty
 prompt cache. Same image, model files, requests and order everywhere; only the variable differs.
 
-Decision, fixed before the run, for each judge:
-  identical      the 3 passes give the same raw answers
-  changed        before = after, but no_cloud differs: the variable changes the answers
-  inconclusive   before and after already differ from each other, or a call failed
-The variable is adopted only if every judge is "identical".
+Decision, fixed before the run. The variable is adopted only if both conditions hold:
+  1. The 7 judges that repeat themselves exactly on a fixed stack (five_runs_identical in
+     docs/ground_truth/analysis/test_retest.json): identical raw answers in the 3 passes.
+  2. ministral-3:8b, which does not: its verdicts (the true/false answers) with the variable
+     differ from each pass without it on no more cases than two published runs differ from
+     each other on the same cases (VERDICT_LIMIT). Its raw text is not compared: it changes
+     from one run to the next on almost every case.
+A failed call or a missing judge also means "not adopted". With 10 cases, condition 2 is only a
+coarse check: it can miss a small effect on ministral-3:8b.
 
 Everything is written to --out; the run resumes there after an interruption. --dry-run checks
 each configuration (variable taken into account, model digests) without calling a model.
@@ -38,6 +42,11 @@ ROOT = Path(__file__).resolve().parents[2]
 NET, OLLAMA, EVAL, PG = "govllm-iso", "iso-ollama", "iso-eval", "iso-pg"
 PASSES = {"before": False, "no_cloud": True, "after": False}
 THREADS = 10
+VARIABLE_JUDGE = "ollama/ministral-3:8b"
+# Largest number of cases on which the verdicts of two of the five published runs
+# (retest-orig-r1 to r5) differ for VARIABLE_JUDGE, by --cases-per-criterion:
+# on the 10 cases selected by default, and on all 49.
+VERDICT_LIMIT = {2: 2, 0: 5}
 
 
 def docker(*args: str, stdin: str | None = None) -> str:
@@ -52,16 +61,21 @@ def logs(name: str) -> str:
     return r.stdout + r.stderr
 
 
-def verdict(before: dict, no_cloud: dict, after: dict) -> str:
-    """Each argument: case id -> (status, raw answer) for one judge."""
+def differences(a: dict, b: dict, field: int) -> int:
+    return sum(a[c][field] != b[c][field] for c in a)
+
+
+def outcome(judge: str, before: dict, no_cloud: dict, after: dict, limit: int) -> str:
+    """Each pass: case id -> (status, raw answer, verdicts) for one judge."""
     passes = (before, no_cloud, after)
     if not before or any(p.keys() != before.keys() for p in passes):
-        return "inconclusive"
-    if any(status != "ok" for p in passes for status, _ in p.values()):
-        return "inconclusive"
-    if before != after:
-        return "inconclusive"
-    return "identical" if no_cloud == before else "changed"
+        return "incomplete"
+    if any(r[0] != "ok" for p in passes for r in p.values()):
+        return "failed call"
+    if judge == VARIABLE_JUDGE:
+        worst = max(differences(before, no_cloud, 2), differences(after, no_cloud, 2))
+        return "within usual variation" if worst <= limit else "beyond usual variation"
+    return "identical" if before == no_cloud == after else "different"
 
 
 def start_ollama(no_cloud: bool) -> None:
@@ -89,7 +103,7 @@ def stack() -> dict:
 def answers(label: str, judge: str) -> dict:
     out = docker("exec", "-i", PG, "psql", "-U", "postgres", "-d", "govllm_iso", "-qAt", "-v", "ON_ERROR_STOP=1",
                  "-v", f"label={label}", "-v", f"judge={judge}",
-                 stdin="SELECT coalesce(json_object_agg(case_id, json_build_array(status, raw_response)), '{}') "
+                 stdin="SELECT coalesce(json_object_agg(case_id, json_build_array(status, raw_response, answers::json)), '{}') "
                        "FROM govllm.groundtruth_results WHERE run_label = :'label' AND judge_model = :'judge';\n")
     return {k: tuple(v) for k, v in json.loads(out).items()}
 
@@ -104,19 +118,33 @@ def select_cases(per_criterion: int) -> list[str]:
     return [c for ids in by_criterion.values() for c in (ids[:per_criterion] if per_criterion else ids)]
 
 
-def report(results: dict, judges: list[str], reference: dict) -> str:
+def report(results: dict, judges: list[str], ollama_version: str, limit: int) -> str:
+    rows = {j: [results.get(f"{p}|{j}", {}) for p in PASSES] for j in judges}
+    outcomes = {j: outcome(j, *rows[j], limit) for j in judges}
+
+    def line(judge: str, field: int) -> str:
+        b, n, a = rows[judge]
+        if outcomes[judge] == "incomplete":
+            return f"| `{judge}` | | | | incomplete |"
+        pairs = " | ".join(str(differences(x, y, field)) for x, y in ((b, a), (b, n), (a, n)))
+        return f"| `{judge}` | {pairs} | {outcomes[judge]} |"
+
+    head = ["| Judge | before / after | before / no_cloud | after / no_cloud | Result |", "|---|---|---|---|---|"]
     lines = ["# OLLAMA_NO_CLOUD=1: effect on the judges' answers", "",
-             f"Ollama {reference['ollama_version']}, {THREADS} threads, temperature 0, original question order.", "",
-             "| Judge | Cases | before = after | before = no_cloud | Result |", "|---|---|---|---|---|"]
-    outcome = {}
-    for j in judges:
-        b, n, a = (results.get(f"{p}|{j}", {}) for p in PASSES)
-        outcome[j] = verdict(b, n, a)
-        same = [sum(b[c] == x.get(c) for c in b) for x in (a, n)]
-        lines.append(f"| `{j}` | {len(b)} | {same[0]}/{len(b)} | {same[1]}/{len(b)} | {outcome[j]} |")
-    ok = all(v == "identical" for v in outcome.values())
-    lines += ["", "**Decision:** " + ("adopt the variable: every raw answer is identical." if ok
-                                        else "do not adopt the variable yet: see the judges that are not \"identical\".")]
+             f"Ollama {ollama_version}, {THREADS} threads, temperature 0, original question order.", "",
+             "## Repeatable judges: cases whose raw answer differs", "",
+             "Required: 0 everywhere.", "", *head, *(line(j, 1) for j in judges if j != VARIABLE_JUDGE)]
+    if VARIABLE_JUDGE in judges:
+        lines += ["", f"## `{VARIABLE_JUDGE}`, reported separately: cases whose verdicts differ", "",
+                  f"Not repeatable on a fixed stack. Required: at most {limit} in each comparison with no_cloud, "
+                  "the most seen between two published runs on these cases.", "", *head, line(VARIABLE_JUDGE, 2)]
+        if len(rows[VARIABLE_JUDGE][0]) < 49:
+            lines += ["", "With so few cases, this is only a coarse check: a small effect can go unnoticed."]
+    missing = [j for j in default_judges() if j not in judges]
+    adopted = not missing and all(o in ("identical", "within usual variation") for o in outcomes.values())
+    lines += ["", "**Decision:** " + ("adopt the variable." if adopted else "do not adopt the variable.")]
+    if missing:
+        lines += ["", "Judges not run: " + ", ".join(f"`{j}`" for j in missing) + "."]
     return "\n".join(lines) + "\n"
 
 
@@ -124,7 +152,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--judges", nargs="+", help="default: the 8 judges of docs/benchmark/models.json")
-    ap.add_argument("--cases-per-criterion", type=int, default=2, help="0 = every case (default: 2, i.e. 10 cases)")
+    ap.add_argument("--cases-per-criterion", type=int, choices=sorted(VERDICT_LIMIT), default=2,
+                    help="0 = every case (default: 2, i.e. 10 cases)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if args.out.resolve().is_relative_to(ROOT):
@@ -179,7 +208,7 @@ def main() -> int:
             print(f"{time.strftime('%H:%M')} {key}: {len(got)} answers saved")
     # Same shape whether read back from the file or just collected
     results = {k: {c: tuple(v) for c, v in r.items()} for k, r in data["results"].items()}
-    text = report(results, judges, reference)
+    text = report(results, judges, reference["ollama_version"], VERDICT_LIMIT[args.cases_per_criterion])
     (args.out / "no_cloud_report.md").write_text(text, encoding="utf-8")
     print(text)
     return 0
