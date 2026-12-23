@@ -36,6 +36,8 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_API_KEY}
+      # Price list from the package, not downloaded from GitHub at startup
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
     restart: unless-stopped
 
   langfuse-db:
@@ -62,6 +64,8 @@ services:
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
       NEXTAUTH_URL: ${LANGFUSE_NEXTAUTH_URL}
       SALT: ${LANGFUSE_SALT}
+      # No usage statistics to PostHog
+      TELEMETRY_ENABLED: "false"
     restart: unless-stopped
 
   prometheus:
@@ -84,6 +88,13 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # No call to grafana.com: usage statistics, update checks, plugins installed at
+      # startup (none is used here), download of the plugin signing key
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
