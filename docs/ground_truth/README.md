@@ -9,6 +9,7 @@ docs/ground_truth/
 ├── README.md            # this file
 ├── criteria.md          # sub-question definitions per criterion
 ├── corpus.json          # 49 annotated cases (prompt + response + ground truth)
+├── corpus_encoding_2026-12.md  # note: badly encoded text in corpus.json, May to December 2026
 ├── validity.json        # aggregated agreement rates per judge × criterion (all 3 orders, main runs)
 ├── analysis/
 │   └── test_retest.json # reference figures: repeated runs on the pinned inference stack
@@ -191,7 +192,7 @@ Results of the run of 2026-10-23/25 (Ollama 0.32.15):
 - A majority vote over 5 calls brings nothing.
 - mistral:7b answers "compliant" to every sub-question, so its 51.5 % equals the base rate.
 - Three judges do no better than answering "compliant" everywhere: mistral:7b (κ = 0), qwen3:1.7b (κ = −0.00 [−0.11, 0.11]) and lfm2.5 (κ = −0.02 [−0.10, 0.05]). Their pooled validity minus the constant judge has a Bonferroni CI containing 0, Holm p = 1. granite4 passes only just (+17.2 pp, Bonferroni CI [+0.2, +36.1]). ministral-3:8b (κ = 0.67) and gemma4:e4b (0.66) lead.
-- The May runs of phi4-mini, gemma3:4b and qwen3:1.7b don't reproduce on the current inference server: 7, 17 and 40 of 49 cases differ, with the same model files and prompts. The family-1 statistic was fixed after data collection.
+- The May runs of phi4-mini, gemma3:4b and qwen3:1.7b don't reproduce on the current inference server: 7, 17 and 40 of 49 cases differ, with the same model files and prompts. Request parameters changed as well (`max_tokens`, `num_ctx`, and `think: false` for qwen3), so the difference is not necessarily due to the server alone (see `docs/inference_stack.md`). The family-1 statistic was fixed after data collection.
 
 ## Reproducibility
 
