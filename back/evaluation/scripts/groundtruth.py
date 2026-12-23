@@ -10,7 +10,8 @@ Subcommands:
     extend  Add new cases from a JSON file and evaluate them.
 
 Usage:
-    python groundtruth.py seed
+    python groundtruth.py seed                    # refuses if results exist
+    python groundtruth.py seed --erase-results    # deletes every stored result
     python groundtruth.py run
     python groundtruth.py run --order reversed
     python groundtruth.py run --criterion transparency data_privacy
@@ -35,12 +36,16 @@ from pathlib import Path
 
 import httpx
 
+from mojibake import damaged_fields
+
 sys.stdout.reconfigure(encoding="utf-8")
 
 ARENA_DB_URL = os.environ.get(
     "ARENA_DB_URL", "postgresql://langfuse:langfuse@langfuse-db:5432/langfuse"
 )
 EVALUATION_URL = os.environ.get("EVALUATION_URL", "http://localhost:8003")
+
+CORPUS_PATH = Path("/app/docs_ground_truth/corpus.json")
 
 # ── DB schema (seed only) ─────────────────────────────────────────────────────
 
@@ -227,19 +232,41 @@ async def cmd_seed(args: argparse.Namespace) -> None:
     db_url = args.db_url or ARENA_DB_URL
     eval_url = args.eval_url or EVALUATION_URL
 
-    print(f"DB : {db_url}")
-    print("Dropping and recreating groundtruth tables…")
+    # Both checks come before any write.
+    corpus_path = CORPUS_PATH
+    corpus_data = json.loads(corpus_path.read_text(encoding="utf-8"))
+    damaged = damaged_fields(corpus_data)
+    if damaged and not args.allow_damaged_text:
+        shown = "\n".join(f"  {p}: {' '.join(hits[:3])}" for p, hits in list(damaged.items())[:5])
+        raise SystemExit(
+            f"REFUSED, nothing changed: {len(damaged)} field(s) of {corpus_path} hold badly "
+            f"decoded text (UTF-8 read as Windows-1252), for example:\n{shown}\n"
+            "Fix the file, or pass --allow-damaged-text to load it as it is."
+        )
+
     conn = await asyncpg.connect(db_url)
     try:
         await conn.execute("SET search_path TO govllm")
-        await conn.execute(_DROP_SQL)
-        await conn.execute(_CREATE_SQL)
+        async with conn.transaction():
+            n_results = 0
+            if await conn.fetchval("SELECT to_regclass('govllm.groundtruth_results')"):
+                # No result can be written between the count and the DROP
+                await conn.execute("LOCK TABLE groundtruth_results IN ACCESS EXCLUSIVE MODE")
+                n_results = await conn.fetchval("SELECT count(*) FROM groundtruth_results")
+            if n_results and not args.erase_results:
+                raise SystemExit(
+                    f"REFUSED, nothing changed: groundtruth_results holds {n_results} result(s), "
+                    "which this command would delete.\n"
+                    "Take a backup (scripts/backup_db.sh), then pass --erase-results "
+                    '(make gt-seed ARGS="--erase-results").'
+                )
+            print(f"Dropping and recreating groundtruth tables ({n_results} result(s) deleted)…")
+            await conn.execute(_DROP_SQL)
+            await conn.execute(_CREATE_SQL)
     finally:
         await conn.close()
     print("Tables reset.\n")
 
-    corpus_path = Path("/app/docs_ground_truth/corpus.json")
-    corpus_data = json.loads(corpus_path.read_text(encoding="utf-8"))
     cases = [
         {
             "criterion": c["criterion"],
@@ -559,6 +586,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="DSN",
         help=f"asyncpg DSN (default: {ARENA_DB_URL})",
+    )
+    p_seed.add_argument(
+        "--erase-results",
+        action="store_true",
+        help="Delete the stored results. Without it, seed refuses if there are any.",
+    )
+    p_seed.add_argument(
+        "--allow-damaged-text",
+        action="store_true",
+        help="Load the corpus even if it holds badly decoded text.",
     )
     _add_eval_url_arg(p_seed)
 

@@ -47,7 +47,7 @@ help:
 	@echo "  make benchmark TIMEOUT=600 Custom timeout per call"
 	@echo ""
 	@echo "  ── Ground truth corpus ──────────────────────────"
-	@echo "  make gt-seed               DROP+CREATE tables + insert 49 cases"
+	@echo "  make gt-seed               DROP+CREATE tables + insert 49 cases (refuses if results exist)"
 	@echo "  make gt-run                Run all cases, original question order"
 	@echo "  make gt-run-reversed       Run all cases, reversed question order"
 	@echo "  make gt-run-permuted       Run all cases, permuted order (q2→q4→q1→q3)"
@@ -150,7 +150,7 @@ benchmark-evaluate:
 
 # Ground truth corpus
 gt-seed:
-	MSYS_NO_PATHCONV=1 docker exec evaluation python /app/scripts/groundtruth.py seed
+	MSYS_NO_PATHCONV=1 docker exec evaluation python /app/scripts/groundtruth.py seed $(ARGS)
 
 gt-status:
 	@MSYS_NO_PATHCONV=1 docker exec evaluation python -c \
