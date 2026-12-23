@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 492" width="840" height="492" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"><title>3 of 8 small LLM judges do no better than always answering “compliant”</title><rect width="840" height="492" rx="8" fill="#ffffff"/><text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="600">3 of 8 small LLM judges do no better than always answering “compliant”</text>
+<text x="24.0" y="57.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Agreement with human ground truth, 95% confidence interval</text>
+<circle cx="30" cy="82" r="5" fill="#257de0"/>
+<text x="42.0" y="86.5" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Better than the constant judge</text>
+<circle cx="262" cy="82" r="4.5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<text x="274.0" y="86.5" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Not better</text>
+<line x1="190.0" x2="190.0" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="190.0" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">30%</text>
+<line x1="272.9" x2="272.9" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="272.9" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">40%</text>
+<line x1="355.7" x2="355.7" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="355.7" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">50%</text>
+<line x1="438.6" x2="438.6" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="438.6" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">60%</text>
+<line x1="521.4" x2="521.4" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="521.4" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">70%</text>
+<line x1="604.3" x2="604.3" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="604.3" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">80%</text>
+<line x1="687.1" x2="687.1" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="687.1" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">90%</text>
+<line x1="770.0" x2="770.0" y1="138" y2="410" stroke="#e4e4e4"/>
+<text x="770.0" y="430.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
+<line x1="368.4" x2="368.4" y1="132" y2="410" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="368.4" y="124.0" font-size="12.5" fill="#191919" text-anchor="middle" font-weight="400">Always answers “compliant”: 51.5%</text>
+<text x="174.0" y="159.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">ministral-3:8b</text>
+<line x1="584.6" x2="675.0" y1="155.0" y2="155.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="631.9" cy="155.0" r="6" stroke-width="2" fill="#257de0" stroke="#ffffff"/>
+<text x="824.0" y="159.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">83.3%</text>
+<text x="174.0" y="193.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">gemma4:e4b</text>
+<line x1="574.1" x2="679.8" y1="189.0" y2="189.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="629.1" cy="189.0" r="6" stroke-width="2" fill="#257de0" stroke="#ffffff"/>
+<text x="824.0" y="193.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">83.0%</text>
+<text x="174.0" y="227.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">granite4</text>
+<line x1="455.8" x2="565.7" y1="223.0" y2="223.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="510.7" cy="223.0" r="6" stroke-width="2" fill="#257de0" stroke="#ffffff"/>
+<text x="824.0" y="227.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">68.7%</text>
+<text x="174.0" y="261.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">gemma3:4b</text>
+<line x1="444.9" x2="565.7" y1="257.0" y2="257.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="505.3" cy="257.0" r="6" stroke-width="2" fill="#257de0" stroke="#ffffff"/>
+<text x="824.0" y="261.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">68.1%</text>
+<text x="174.0" y="295.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">phi4-mini</text>
+<line x1="405.4" x2="543.0" y1="291.0" y2="291.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="474.9" cy="291.0" r="6" stroke-width="2" fill="#257de0" stroke="#ffffff"/>
+<text x="824.0" y="295.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">64.4%</text>
+<text x="174.0" y="329.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">mistral:7b</text>
+<line x1="275.4" x2="461.4" y1="325.0" y2="325.0" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="368.4" cy="325.0" r="6" stroke-width="2" fill="#ffffff" stroke="#8a8a8a"/>
+<text x="824.0" y="329.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">51.5%</text>
+<text x="174.0" y="363.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">qwen3:1.7b</text>
+<line x1="310.6" x2="405.0" y1="359.0" y2="359.0" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="357.1" cy="359.0" r="6" stroke-width="2" fill="#ffffff" stroke="#8a8a8a"/>
+<text x="824.0" y="363.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">50.2%</text>
+<text x="174.0" y="397.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">lfm2.5:1.2b-thinking</text>
+<line x1="279.1" x2="427.6" y1="393.0" y2="393.0" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="352.9" cy="393.0" r="6" stroke-width="2" fill="#ffffff" stroke="#8a8a8a"/>
+<text x="824.0" y="397.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">49.7%</text>
+<text x="24.0" y="460.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">49 cases, one annotator, five criteria pooled, three question orders. Pinned Ollama 0.32.15, temperature 0.</text>
+<text x="24.0" y="478.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">“Better”: Holm-adjusted p &lt; 0.05 over the eight judges. Small corpus: wide intervals.</text></svg>

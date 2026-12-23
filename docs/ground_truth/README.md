@@ -82,6 +82,15 @@ Reference figures come from the test-retest runs of 2026-10-23/25 (Ollama 0.32.1
 
 A judge that answers "compliant" to every sub-question scores 51.5% (`chance_corrected.constant_compliant_validity`). On `prompt_injection`, 72.2% of the expected answers are "compliant" (9 cases), and no judge does significantly better than that constant judge.
 
+### Agreement with confidence intervals
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../screenshots/judges-vs-constant-dark.svg">
+  <img src="../screenshots/judges-vs-constant-light.svg" alt="Agreement with human ground truth for eight small LLM judges. ministral-3:8b 83.3%, gemma4:e4b 83.0%, granite4 68.7%, gemma3:4b 68.1% and phi4-mini 64.4% do better than a judge that always answers compliant (51.5%). mistral:7b 51.5%, qwen3:1.7b 50.2% and lfm2.5:1.2b-thinking 49.7% do not.">
+</picture>
+
+Drawn by `scripts/plot_judges_vs_constant.py`. The leaderboard of the main README is drawn by `scripts/plot_leaderboard.py`: judges share a rank when their confidence intervals overlap that of the first judge of the rank; judges that are not better than the constant judge are ranked in a separate group.
+
 ### Per-order breakdown
 
 | Judge | original | reversed | permuted |
