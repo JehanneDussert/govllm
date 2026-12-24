@@ -4,6 +4,19 @@ Thanks for considering a contribution. This is a solo research project that grew
 
 ---
 
+## Become an annotator
+
+The ground truth corpus has only one annotator. You can help make it stronger, and you do not need to code.
+
+- **Who:** lawyers, data protection officers, and people who work on compliance or AI.
+- **The task:** read short exchanges with an AI and answer yes/no questions, on your own and without seeing the other annotators' answers.
+- **The pilot:** 20 short cases, in French and English, with a guide in French. It takes 2 to 3 hours.
+- **To volunteer:** [open an issue titled "Annotator"](https://github.com/JehanneDussert/govllm/issues/new?title=Annotator), without any personal data (issues are public), or write to me through [my website](https://www.jehannedussert.com).
+
+**The cases are not public before the annotation.** Please do not publish them or discuss them in an issue.
+
+---
+
 ## Setup
 
 **Prerequisites:** Docker, Docker Compose, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) models pulled locally.
@@ -89,7 +102,7 @@ These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull
 - **No `print()` in backend code** — use the standard `logging` module. (Standalone scripts under `back/evaluation/scripts/` and top-level `scripts/` are the exception — they're operational tools, not library code, and use `print()` freely.)
 - **Strict Pydantic schemas** — avoid free-form `dict` payloads where a typed schema is possible.
 - **`make lint` / `make format`** before submitting — runs `ruff` on `back/` and `eslint`/prettier-equivalent on `front/`.
-- **Keep `back/README.md`, `front/README.md`, and the root `README.md` in sync** with any new endpoint, view, or feature added in the same change.
+- **Keep the docs in sync** with any new endpoint, view, or feature added in the same change: `back/README.md`, `front/README.md`, `docs/design.md` (platform, architecture, design decisions), `docs/governance_profiles.md` (profiles and criteria) and `docs/results.md` (figures). The root `README.md` stays short: change it only if what it says is no longer true, and put the detail in `docs/`.
 
 ---
 
