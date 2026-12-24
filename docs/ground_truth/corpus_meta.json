@@ -1,0 +1,6 @@
+{
+  "_comment": "Facts about corpus.json that the file itself does not hold. published = first public commit of the corpus (191ab98).",
+  "version": "v1",
+  "published": "2026-05-19",
+  "annotators": 1
+}

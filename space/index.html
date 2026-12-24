@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2025-2026 Jehanne Dussert <https://www.linkedin.com/in/jehanne-dussert> -->
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<!-- No figure is written in this file: they all come from data/leaderboard.json. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Small LLM judges compared with human ground truth, criterion by criterion.">
+  <title>LLM judge leaderboard – GovLLM</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the leaderboard</a>
+  <header>
+    <p class="brand">GovLLM</p>
+    <h1>LLM judge leaderboard</h1>
+    <p class="lead">Who judges the judges? Small local LLMs, tested as judges against human ground truth.</p>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <p id="status" role="status"></p>
+    <noscript><p>This page needs JavaScript to show the results. They are also in the <a href="https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/README.md">method and results</a> page of the repository.</p></noscript>
+
+    <div id="content" hidden>
+      <section aria-labelledby="ranking-title">
+        <h2 id="ranking-title">Ranking</h2>
+        <p id="ranking-intro"></p>
+        <table id="ranking" class="ranking" aria-labelledby="ranking-title" aria-describedby="ranking-intro">
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Judge</th>
+              <th scope="col">Agreement</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="after-corpus" class="note" hidden></p>
+        <p class="callout"><strong>Beating the “always says compliant” line does not make a judge usable.</strong> <span id="usable-summary"></span></p>
+      </section>
+
+      <section aria-labelledby="criteria-title">
+        <h2 id="criteria-title">Where can each judge be used?</h2>
+        <p id="criteria-intro"></p>
+        <ul class="legend">
+          <li><span class="mark usable" aria-hidden="true"></span><span><strong>Usable:</strong> <span id="rule-usable"></span></span></li>
+          <li><span class="mark borderline" aria-hidden="true"></span><span><strong>Borderline:</strong> usable, but at the edge of statistical significance.</span></li>
+          <li><span class="mark not_usable" aria-hidden="true"></span><span><strong>Not usable:</strong> not shown to be reliable enough here.</span></li>
+        </ul>
+        <table id="criteria" class="criteria" aria-labelledby="criteria-title" aria-describedby="criteria-intro">
+          <thead><tr><th scope="col">Judge</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="limits-title">
+        <h2 id="limits-title">Limits</h2>
+        <ul id="limits"></ul>
+      </section>
+    </div>
+
+    <section aria-labelledby="links-title">
+      <h2 id="links-title">Go further</h2>
+      <ul class="links">
+        <li><a href="https://github.com/JehanneDussert/govllm">Repository</a><span>Code, results and issues</span></li>
+        <li><a href="https://pypi.org/project/govllm/">Python library</a><span>Test your own judge</span></li>
+        <li><a href="https://huggingface.co/datasets/JehanneDussert/govllm-compliance-corpus">Dataset</a><span>The annotated cases</span></li>
+        <li><a href="https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/README.md">Method</a><span>Protocol and statistics</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Personal project, developed independently. Not affiliated with, funded by, or endorsed by any employer.</p>
+    <p>Jehanne Dussert · EUPL-1.2 · No cookies, no trackers.</p>
+  </footer>
+</body>
+</html>
