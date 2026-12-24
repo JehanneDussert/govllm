@@ -38,9 +38,9 @@ def test_data_is_up_to_date(script):
 def test_release_date_decides_the_flag(script):
     from datetime import date
 
-    released = script.release("mistral:7b", date(2026, 5, 19))["released"]
+    released = script.release("mistral:7b", date(2026, 5, 13))["released"]
     day = date.fromisoformat(released)
-    assert not script.release("mistral:7b", date(2026, 5, 19))["released_after_corpus"]
+    assert not script.release("mistral:7b", date(2026, 5, 13))["released_after_corpus"]
     assert script.release("mistral:7b", day)["released_after_corpus"]
 
 
