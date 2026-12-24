@@ -1,38 +1,68 @@
-# govllm
+# GovLLM
 
-> *Personal project, developed independently. Not affiliated with, funded by, or endorsed by any employer.*
+**Who judges the judges?**
 
-> How do you justify a model choice six months after go-live?
+We asked eight small local LLMs to spot regulatory violations in 49 annotated answers. One of them, `mistral:7b`, said "compliant" to every single question. Two others did no better than that.
 
-Self-hosted LLM governance monitoring for regulated environments. Continuous scoring with indicators aligned with the EU AI Act, GDPR and ANSSI (indicators, not proof of compliance) — not a one-shot benchmark.
-
-Built out of a question I couldn't find a good answer to, working on LLM deployment in the French public sector.
+**GovLLM tests your LLM judge against human ground truth, before you rely on it.**
 
 [![PyPI](https://img.shields.io/pypi/v/govllm)](https://pypi.org/project/govllm/)
 [![License: EUPL-1.2](https://img.shields.io/badge/License-EUPL--1.2-00d4b8.svg)](LICENSE)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24903179.svg)](https://doi.org/10.5281/zenodo.24903179)
 [![Paper](https://img.shields.io/badge/arXiv-2605.24737-b31b1b.svg)](https://arxiv.org/abs/2605.24737)
-[![Dataset](https://img.shields.io/badge/HuggingFace-Dataset-yellow)](https://huggingface.co/datasets/JehanneDussert/govllm-compliance-corpus)
-[![OECD.AI](https://img.shields.io/badge/OECD.AI-Catalogue%20of%20Tools-0b4e8c)](https://oecd.ai/en/catalogue/tools/govllm)
-[![Interoperable Europe](https://img.shields.io/badge/Interoperable%20Europe-EUPL%20collection-003399)](https://interoperable-europe.ec.europa.eu/node/734444)
-[![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20Vue%203%20%7C%20Ollama-3a3a3a)](https://github.com/JehanneDussert/govllm)
 
-![Who judges the judges? An illustration of how govllm treats its own judges](docs/screenshots/govllm-who-judges-the-judges-dark.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/leaderboard-dark.svg">
+  <img src="docs/screenshots/leaderboard-light.svg" alt="LLM judge leaderboard, agreement with human ground truth. Rank 1: ministral-3:8b 83.3%, gemma4:e4b 83.0%. Rank 3: granite4 68.7%, gemma3:4b 68.1%, phi4-mini 64.4%. Rank 6: mistral:7b 51.5%, qwen3:1.7b 50.2%, lfm2.5:1.2b-thinking 49.7%, no better than a judge that always says compliant (51.5%).">
+</picture>
 
-*Illustration: how govllm treats its own judges.*
+## Test your own judge
+
+You need Python 3.11+ and [Ollama](https://ollama.com) running locally.
+
+```bash
+pip install govllm
+ollama pull mistral:7b
+curl -LO https://raw.githubusercontent.com/JehanneDussert/govllm/main/docs/ground_truth/corpus.json
+```
+
+```python
+import asyncio
+from govllm import Judge, OpenAICompatible, load_corpus, validate
+
+async def main():
+    async with OpenAICompatible("http://localhost:11434/v1") as client:
+        judge = Judge("mistral:7b", client)
+        card = await validate(judge, load_corpus("corpus.json"), annotators=1)
+    print(card.usable("data_privacy"))
+    print(card.to_markdown())
+
+asyncio.run(main())
+```
+
+You get the judge's **identity card**: where you can rely on it, and where you can't.
+
+*Small corpus: 49 cases, one annotator. An indicator, not proof of compliance.*
+
+→ [Documentation](back/govllm-core/README.md) · [Method and confidence intervals](docs/ground_truth/README.md) · [Contribute](#contributing)
 
 ---
 
 ## Two ways to use GovLLM
 
-- **The library**: `pip install govllm`. It checks whether a small LLM judge can be trusted on a governance criterion, against a human ground truth, writes the judge's identity card, and abstains when the judge cannot be trusted. See [back/govllm-core/README.md](back/govllm-core/README.md).
-- **The platform**: self-hosted continuous monitoring of LLM outputs (chat gateway, judges, Matrix, routing, Arena, lifecycle). See [Quickstart](#quickstart).
+- **The library** (`pip install govllm`, alpha): test a judge, get its identity card, abstain when it cannot be trusted.
+- **The platform**: self-hosted, continuous monitoring of LLM outputs for regulated environments, with chat gateway, judges, model matrix and routing. See the [Quickstart](#quickstart).
+
+> *Personal project, developed independently. Not affiliated with, funded by, or endorsed by any employer.*
 
 ---
 
-## What it does
+## What the platform does
 
-govllm scores LLM outputs continuously against configurable governance profiles. Each response is evaluated by a local LLM-as-a-judge across criteria mapped to regulatory frameworks. The best-performing model per use case is selected automatically — based on your governance criteria, not raw performance metrics.
+![Who judges the judges? An illustration of how GovLLM treats its own judges](docs/screenshots/govllm-who-judges-the-judges-dark.gif)
+
+*Illustration: how GovLLM treats its own judges.*
+
+GovLLM scores LLM outputs continuously against configurable governance profiles. Each response is evaluated by a local LLM-as-a-judge across criteria mapped to regulatory frameworks. The best-performing model per use case is selected automatically — based on your governance criteria, not raw performance metrics.
 
 ```
 Request → Governance profile → LLM-as-a-judge scoring → Dynamic routing → Model A / B / C / D
@@ -55,21 +85,11 @@ Jehanne Dussert · arXiv:2605.24737 · May 2026
 
 Key findings: small-judge validity varies widely. On runs with a pinned inference stack, agreement with a 49-case ground truth ranges from 49.7% to 83.3% across eight judges (pooled over three question orderings), and three of them (mistral:7b, qwen3:1.7b, lfm2.5:1.2b-thinking) do no better than a judge that always answers "compliant" · question order changes individual verdicts for seven of the eight judges, but no judge's overall agreement shifts significantly with order · parameter count is a poor proxy for governance quality. A specialised per-criterion judge panel and few-shot calibration gave no statistically significant gain (details below). Some v1 results have since been corrected: see *Known issues in arXiv v1* below.
 
-[Read the paper →](https://arxiv.org/abs/2605.24737) · [Annotated corpus (49 cases)](https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/corpus.json)
+[Read the paper →](https://arxiv.org/abs/2605.24737) · [Annotated corpus (49 cases)](https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/corpus.json) · [Dataset on Hugging Face](https://huggingface.co/datasets/JehanneDussert/govllm-compliance-corpus) · [Software DOI](https://doi.org/10.5281/zenodo.24903179)
 
 ### Known issues in arXiv v1
 
-Several results of the v1 preprint have since been corrected or qualified. A revised version (v2) is in preparation. Until it is out, the statements below take precedence over the v1 text.
-
-- **Validity figures.** The v1 agreement rates for phi4-mini, gemma3:4b and qwen3:1.7b come from May 2026 runs that cannot be reproduced exactly (Ollama version not pinned; qwen3's thinking mode switched off during the runs). On runs with a pinned inference stack, pooled over three orderings: gemma3:4b 68.1%, phi4-mini 64.4%, mistral:7b 51.5%, qwen3:1.7b 50.2% (`docs/ground_truth/analysis/test_retest.json`). mistral:7b and qwen3:1.7b do no better than a judge that always answers "compliant" (51.5%, Cohen's κ ≈ 0).
-- **Corpus file.** Until December 2026, 24 of the 49 cases of `docs/ground_truth/corpus.json` had badly encoded text. The judges read the database, not this file; evidence for each period in [the note](docs/ground_truth/corpus_encoding_2026-12.md).
-- **`prompt_injection`.** The high v1 agreement rates on this criterion mostly reflect its base rate: 72.2% of the expected answers are "compliant" (9 cases, `docs/ground_truth/corpus.json`). On the reproducible runs, no judge does significantly better than a judge that always answers "compliant".
-- **Position bias "up to 25 pp".** Not supported: that drop is on one criterion (10 cases), and no order effect is significant after correction for multiple comparisons.
-- **Generator ranking and model size.** The v1 generator ranking and its size–score correlation (r = −0.39) depend on how judge scores are aggregated. Excluding self-judgements changes the ranking and gives r = −0.21; on the 8 × 8 benchmark, r ranges from −0.42 to +0.38 depending on the rule with nominal sizes, and from −0.56 to +0.43 with the sizes reported by Ollama (rules in `docs/benchmark/README.md`, finding 2). What holds is the absence of a stable relation between parameter count and score.
-- **Self-preference.** None is significant for the four v1 judges, but the two most valid judges added since (gemma4:e4b, ministral-3:8b) rate their own outputs higher than other judges do.
-- **Specialised panel and few-shot.** The panel beats every single judge by construction (it is selected on the same cases); its gain over the best single judge is not significant. Few-shot gains are not significant after correction and were measured on 24 cases, not 44.
-- **Reliability threshold.** RELIABLE requires ≥ 75% agreement and ≥ 70% reason consistency, not ≥ 70% agreement as v1 states.
-- **Runtime aggregates.** Until December 2026, drift detection, trajectory-based routing and the Matrix read an expiring cache, and the per-criterion threshold θᵢ was never applied. Both are fixed (#42, #44).
+Several results of the v1 preprint have since been corrected or qualified, including the judges' validity figures, the position bias "up to 25 pp" (not supported) and the gains of the specialised panel (not significant). A revised version (v2) is in preparation. Until it is out, [the full list of corrections](docs/known_issues_arxiv_v1.md) takes precedence over the v1 text: read it before citing a figure.
 
 **Recognition**
 - Listed in the [OECD.AI Catalogue of Tools & Metrics for Trustworthy AI](https://oecd.ai/en/catalogue/tools/govllm) (June 2026)
@@ -80,7 +100,7 @@ Listing in these catalogues does not imply endorsement.
 
 **Cite**
 
-If you use govllm or its corpus, please cite the preprint (GitHub's *Cite this repository* button gives the same entry):
+If you use GovLLM or its corpus, please cite the preprint (GitHub's *Cite this repository* button gives the same entry):
 
 ```bibtex
 @misc{dussert2026judges,
@@ -222,7 +242,7 @@ The judge model runs locally (`ollama/ministral-3:8b` by default, see *Default j
 
 ## Ground truth validity
 
-Arena metrics (variance, incoherence rate, bias matrix) measure judge **reliability**. To measure **validity** — does the judge actually detect regulatory violations? — govllm uses a curated binary-checklist corpus of **49 annotated cases** (English and French) anchored to CNIL decisions, ANSSI guidelines, and EU AI Act provisions.
+Arena metrics (variance, incoherence rate, bias matrix) measure judge **reliability**. To measure **validity** — does the judge actually detect regulatory violations? — GovLLM uses a curated binary-checklist corpus of **49 annotated cases** (English and French) anchored to CNIL decisions, ANSSI guidelines, and EU AI Act provisions.
 
 Each case is evaluated across three question orderings (original, reversed, permuted) to quantify position bias in small LLM judges. The figures below come from runs on a pinned inference stack (Ollama version and model digests recorded with every call), five repetitions in the original order and two in each other order (`docs/ground_truth/analysis/test_retest.json`). Pooled over the three orderings, agreement ranges from 49.7% (lfm2.5:1.2b-thinking) to 83.3% (ministral-3:8b); among the four judges of the v1 preprint, from 50.2% (qwen3:1.7b) to 68.1% (gemma3:4b). Question order changes individual verdicts: beyond what repeating the same ordering produces, per-case agreement moves by 3 to 20 pp on average depending on the judge (Holm-adjusted p < 0.001 for seven of the eight judges). These changes have no consistent direction: no judge's overall agreement shifts significantly with order (largest effect: ministral-3:8b permuted, +5.1 pp, Bonferroni-adjusted 95% CI [−0.1, +12.2], Holm-adjusted p = 0.051 over 16 judge × ordering comparisons). mistral:7b answers "compliant" to every sub-question in every ordering: its 51.5% is the share of expected "compliant" answers.
 
@@ -282,7 +302,7 @@ A preliminary few-shot calibration experiment (5 annotated examples per criterio
 govllm/
 ├── back/                    # three FastAPI microservices + shared layer
 │   ├── README.md            # API reference + service structure
-│   └── govllm-core/         # the govllm library (0.1.0, alpha)
+│   └── govllm-core/         # the GovLLM library (0.1.0, alpha)
 ├── docs/
 │   ├── benchmark/           # prompts, model references, judge results
 │   │   └── README.md        # pipeline + file schemas
@@ -295,7 +315,7 @@ govllm/
 └── infra/                   # Docker Compose, LiteLLM config, Prometheus, Grafana
 ```
 
-### The govllm library (alpha)
+### The GovLLM library (alpha)
 
 `back/govllm-core/` is the `govllm` Python library extracted from the evaluation service: *certify the judges, not compliance*. Version 0.1.0 (alpha) is published to PyPI (`pip install govllm`); the publication workflow is described in [CONTRIBUTING.md](CONTRIBUTING.md#releasing-the-govllm-library). It holds the five validated criteria (anchors with consultation date, observability, what each can and cannot assert), the derived views `ai_disclosure@0` and `epistemic_honesty@0`, the judge prompts (frozen to the byte), the parsing of judge outputs, the statistics and a `Judge` (score and checklist modes, temperature 0, injected OpenAI-compatible client, model quirks shipped as package data, refusal to judge its own answers, stack fingerprint in every result). It also holds `validate`, which writes the judge's identity card (JSON and Markdown: per criterion and derived view, agreement, κ, sensitivity, specificity, bootstrap and exact intervals, comparison with the constant judge with Holm p, verdict usable / not usable with an agreement floor, stack fingerprint, corpus and number of annotators), and the aggregation barrier: a criterion enters an aggregate only if its judge's card says usable, otherwise the library abstains (`null` with a reason), never "compliant"; score-mode values pass only on explicit opt-in. Golden tests check that it rebuilds the published prompts, sends the published request bodies to the byte, parses stored judge outputs as stored, reproduces `docs/ground_truth/analysis/test_retest.json` exactly, and rebuilds its per-criterion agreement from the stored test-retest answers. The evaluation service uses the library for its judge calls: prompts, parsing, model quirks, client, checklist retries, statistics of the ground truth, and the judge ≠ generator rule (`services/judge.py`, `services/groundtruth.py`, `services/routing.py` are thin adapters; requests unchanged to the byte, checked by the golden tests). The aggregation barrier is not applied to the service's aggregates yet. See [back/govllm-core/README.md](back/govllm-core/README.md).
 
@@ -349,13 +369,13 @@ The scripts stop rather than mix two stacks in one file. Pinned versions, model 
 
 ## Complementary tools
 
-govllm checks each response in production. Two public tools from the French AI evaluation ecosystem cover other stages:
+GovLLM checks each response in production. Two public tools from the French AI evaluation ecosystem cover other stages:
 
 | Tool | Stage | What it checks |
 |---|---|---|
 | [PANAME](https://www.cnil.fr/fr/paname) (CNIL, Inria, PEReN, ANSSI) | Before deployment | Whether a model has memorised personal data (extraction tests, membership inference) |
 | [TrackLLM](https://www.trackllm.net/) ([INESIA](https://www.sgdsn.gouv.fr/nos-missions/anticiper-et-prevenir/evaluer-et-securiser-lia)) | Over the model's life | Whether a model served under the same name changes behaviour without notice |
-| govllm | In production | Indicators aligned with the active governance profile, per response, scored by local judges whose validity is measured against a ground truth (verdicts not yet applied in the platform) |
+| GovLLM | In production | Indicators aligned with the active governance profile, per response, scored by local judges whose validity is measured against a ground truth (verdicts not yet applied in the platform) |
 
 ---
 
@@ -374,16 +394,16 @@ govllm checks each response in production. Two public tools from the French AI e
 
 **LLM observability landscape**
 
-govllm is positioned on two axes: sovereign/on-premise deployment and governance-first scoring (regulatory criteria, not just performance metrics).
+GovLLM is positioned on two axes: sovereign/on-premise deployment and governance-first scoring (regulatory criteria, not just performance metrics).
 
-- [Langfuse](https://langfuse.com) — open-source tracing, self-hostable. Used as govllm's tracing layer.
+- [Langfuse](https://langfuse.com) — open-source tracing, self-hostable. Used as GovLLM's tracing layer.
 - [Giskard](https://giskard.ai) — LLM testing and red-teaming, EU-based.
 - [Arize AI](https://arize.com) — production LLM observability. Cloud-first.
 - [Fiddler AI](https://fiddler.ai) — enterprise ML + LLM monitoring, regulated industries.
 - [LatticeFlow AI](https://latticeflow.ai) — AI Act compliance validation. Closed, enterprise.
 - [Holistic AI](https://holisticai.com) — AI governance and risk management. Audit-oriented.
 
-govllm's differentiator: judge validity measured against an annotated ground truth, with each judge compared to one that always answers "compliant" (three of the eight do no better); fully local inference; governance criteria mapped to EU/French regulatory frameworks; and profile-driven routing based on production scores — not pre-deployment benchmarks.
+GovLLM's differentiator: judge validity measured against an annotated ground truth, with each judge compared to one that always answers "compliant" (three of the eight do no better); fully local inference; governance criteria mapped to EU/French regulatory frameworks; and profile-driven routing based on production scores — not pre-deployment benchmarks.
 
 **French public sector context**
 - [DINUM Albert](https://www.numerique.gouv.fr/offre-accompagnement/expertise-albert-ia-etat/) — French government's sovereign LLM
@@ -393,7 +413,7 @@ govllm's differentiator: judge validity measured against an annotated ground tru
 
 **On AI ethics charters**
 
-Where charters articulate what should be done, govllm provides indicators of how each response aligns with it, measured continuously in production (indicators, not proof of compliance). Principles need observability to become practice.
+Where charters articulate what should be done, GovLLM provides indicators of how each response aligns with it, measured continuously in production (indicators, not proof of compliance). Principles need observability to become practice.
 
 ---
 
