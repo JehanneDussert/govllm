@@ -200,7 +200,7 @@ Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (te
 
 Source: `analysis/test_retest.json`, `validity.<judge>.pooled.per_criterion` (test-retest runs, pinned inference stack, see [README.md](README.md#results)).
 
-72.2% of the expected answers on this criterion are "compliant": no judge does significantly better than a judge that always answers "compliant" (see *Known issues in arXiv v1* in the main README).
+72.2% of the expected answers on this criterion are "compliant": no judge does significantly better than a judge that always answers "compliant" (see [*Known issues in arXiv v1*](../known_issues_arxiv_v1.md)).
 
 ---
 

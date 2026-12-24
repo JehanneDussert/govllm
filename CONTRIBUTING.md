@@ -89,7 +89,7 @@ These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull
 - **No `print()` in backend code** — use the standard `logging` module. (Standalone scripts under `back/evaluation/scripts/` and top-level `scripts/` are the exception — they're operational tools, not library code, and use `print()` freely.)
 - **Strict Pydantic schemas** — avoid free-form `dict` payloads where a typed schema is possible.
 - **`make lint` / `make format`** before submitting — runs `ruff` on `back/` and `eslint`/prettier-equivalent on `front/`.
-- **Keep `back/README.md`, `front/README.md`, and the root `README.md` in sync** with any new endpoint, view, or feature added in the same change.
+- **Keep the docs in sync** with any new endpoint, view, or feature added in the same change: `back/README.md`, `front/README.md`, `docs/design.md` (platform, architecture, design decisions), `docs/governance_profiles.md` (profiles and criteria) and `docs/results.md` (figures). The root `README.md` stays short: change it only if what it says is no longer true, and put the detail in `docs/`.
 
 ---
 

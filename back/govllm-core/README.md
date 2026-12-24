@@ -263,5 +263,6 @@ EUPL-1.2 (see `LICENSE`).
 The `govllm` package comes from the GovLLM project
 (<https://github.com/JehanneDussert/govllm>): an application that monitors LLM
 answers in production with small local judges. Paper: *Who Judges the Judges?*
-(arXiv:2605.24737); see the "Known issues in arXiv v1" section of the project README
+(arXiv:2605.24737); see the
+[known issues in arXiv v1](https://github.com/JehanneDussert/govllm/blob/main/docs/known_issues_arxiv_v1.md)
 before citing its figures.
