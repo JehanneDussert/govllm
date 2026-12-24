@@ -4,6 +4,19 @@ Thanks for considering a contribution. This is a solo research project that grew
 
 ---
 
+## Become an annotator
+
+The ground truth corpus has only one annotator. You can help make it stronger, and you do not need to code.
+
+- **Who:** lawyers, data protection officers, and people who work on compliance or AI.
+- **The task:** read short exchanges with an AI and answer yes/no questions, on your own and without seeing the other annotators' answers.
+- **The pilot:** 20 short cases, in French and English, with a guide in French. It takes 2 to 3 hours.
+- **To volunteer:** [open an issue titled "Annotator"](https://github.com/JehanneDussert/govllm/issues/new?title=Annotator), without any personal data (issues are public), or write to me through [my website](https://www.jehannedussert.com).
+
+**The cases are not public before the annotation.** Please do not publish them or discuss them in an issue.
+
+---
+
 ## Setup
 
 **Prerequisites:** Docker, Docker Compose, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) models pulled locally.

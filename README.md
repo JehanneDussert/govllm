@@ -110,7 +110,7 @@ Listed in the [OECD.AI catalogue](https://oecd.ai/en/catalogue/tools/govllm) and
 
 ## Contributing
 
-**Help annotate cases.** The corpus has only one annotator: a second look, from lawyers and data protection officers too, would make it stronger. See [Contributing](CONTRIBUTING.md).
+**Help annotate cases.** The corpus has only one annotator: a second look, from lawyers and data protection officers too, would make it stronger. No coding needed: see [Become an annotator](CONTRIBUTING.md#become-an-annotator).
 
 Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, monorepo structure, development conventions, running the unit, golden and ground truth tests (unit and golden tests run in CI on every pull request), and how to propose a new governance profile or criterion. Self-contained starting points are tagged [`good first issue`](https://github.com/JehanneDussert/govllm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
