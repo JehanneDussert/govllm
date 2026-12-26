@@ -1,0 +1,160 @@
+/* SPDX-FileCopyrightText: 2025-2026 Jehanne Dussert <https://www.linkedin.com/in/jehanne-dussert> */
+/* SPDX-License-Identifier: EUPL-1.2 */
+/* System fonts only: nothing is downloaded from another site. */
+
+:root {
+  --bg: #ffffff;
+  --ink: #1f2328;
+  --muted: #59636e;
+  --border: #d1d9e0;
+  --track: #eaeef2;
+  --soft: #f6f8fa;
+  --better: #257de0;
+  --level: #7a848e;
+  --link: #0a5fc2;
+  --usable: #1a7f37;
+  --borderline: #8a5a00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --ink: #f0f6fc;
+    --muted: #9da7b1;
+    --border: #3d444d;
+    --track: #262c36;
+    --soft: #161b22;
+    --better: #338ced;
+    --level: #858e98;
+    --link: #6cb0ff;
+    --usable: #4ac261;
+    --borderline: #e0a93b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 860px;
+  padding: 40px 24px 32px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+h1, h2, p, ul { margin: 0; }
+h1 { font-size: 2rem; line-height: 1.2; }
+h2 { font-size: 1.3rem; line-height: 1.3; margin-bottom: 8px; }
+section { margin-top: 44px; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, main:focus-visible { outline: 3px solid var(--better); outline-offset: 3px; border-radius: 2px; }
+main:focus:not(:focus-visible) { outline: none; }
+[hidden] { display: none !important; }
+
+.brand { font-weight: 600; color: var(--muted); }
+.lead { margin-top: 8px; font-size: 1.1rem; color: var(--muted); }
+#status { margin-top: 32px; }
+#ranking-intro, #criteria-intro, .note { color: var(--muted); }
+.note { margin-top: 12px; font-size: 0.95rem; }
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 16px; top: 8px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); }
+
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Tables */
+table { width: 100%; margin-top: 16px; border-collapse: collapse; }
+th, td { padding: 11px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+thead th { font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+tbody th { font-weight: 400; }
+.first th { font-weight: 600; }
+
+.ranking th:first-child, .ranking td:first-child { width: 58px; color: var(--muted); }
+.ranking tbody th { width: 34%; }
+.score { display: grid; grid-template-columns: 1fr 58px 86px; gap: 14px; align-items: center; }
+.value { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.interval { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { display: block; width: 100%; height: 16px; overflow: visible; }
+.bar .track { fill: var(--track); }
+.bar .fill { fill: var(--level); }
+.better .bar .fill { fill: var(--better); }
+.bar .line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.baseline th, .baseline td { background: var(--soft); }
+.baseline small { display: block; font-size: 0.9rem; color: var(--muted); }
+.flag {
+  display: inline-block; margin-top: 4px; padding: 1px 8px;
+  border: 1px solid var(--borderline); border-radius: 10px;
+  font-size: 0.8rem; font-weight: 400; color: var(--borderline);
+}
+
+.callout { margin-top: 20px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--soft); }
+
+/* Verdicts: a shape and a word, never the colour alone */
+.legend { margin-top: 12px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.95rem; }
+.legend li { display: flex; gap: 10px; align-items: baseline; }
+.legend .mark { flex: none; position: relative; top: 2px; }
+.mark { display: inline-block; width: 15px; height: 15px; border: 2px solid var(--level); border-radius: 50%; }
+.mark.usable { background: var(--usable); border-color: var(--usable); }
+.mark.borderline { border-color: var(--borderline); background: linear-gradient(90deg, var(--borderline) 50%, transparent 50%); }
+
+.criteria { table-layout: fixed; }
+.criteria th:first-child { width: 25%; }
+.criteria td { font-size: 0.9rem; vertical-align: top; }
+.criteria tbody th { vertical-align: top; }
+.criteria thead th { vertical-align: bottom; line-height: 1.25; }
+.criteria .short { display: none; }
+.cell { display: grid; grid-template-columns: 15px 1fr; gap: 2px 7px; align-items: center; }
+.cell .pct { grid-column: 2; color: var(--muted); font-variant-numeric: tabular-nums; }
+.criteria .reference th, .criteria .reference td { background: var(--soft); color: var(--muted); font-size: 0.9rem; }
+
+#limits { margin-top: 8px; padding-left: 20px; display: grid; gap: 4px; }
+.links { margin-top: 12px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.links a { display: inline-block; padding: 4px 0; font-weight: 600; }
+.links span { display: block; font-size: 0.95rem; color: var(--muted); }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9rem; color: var(--muted); }
+
+@media (max-width: 640px) {
+  body { padding: 24px 14px; }
+  h1 { font-size: 1.7rem; }
+  section { margin-top: 36px; }
+  th, td { padding: 10px 6px; }
+  .ranking th:first-child, .ranking td:first-child { width: 42px; }
+  .ranking tbody th { width: 40%; }
+  .score { grid-template-columns: auto 1fr; gap: 4px 10px; }
+  .score .bar { grid-column: 1 / -1; grid-row: 2; }
+  .value { text-align: left; }
+
+  .criteria th, .criteria td { padding: 10px 2px; }
+  .criteria th:first-child { width: 29%; padding-right: 6px; }
+  .criteria thead th { font-size: 0.75rem; }
+  .criteria thead th:not(:first-child), .criteria td { text-align: center; }
+  .criteria .short { display: inline; }
+  .cell { grid-template-columns: 1fr; justify-items: center; }
+  .cell .pct { grid-column: 1; font-size: 0.8rem; }
+  .criteria tbody th { font-size: 0.9rem; }
+  /* The word stays available to screen readers; the legend explains the shapes */
+  .cell .word, .criteria .long {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
+@media (max-width: 370px) {
+  .criteria thead th { font-size: 0.68rem; }
+  .criteria tbody th { font-size: 0.8rem; }
+  .criteria .unit {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Windows high contrast: keep shapes and bars visible */
+@media (forced-colors: active) {
+  .mark { forced-color-adjust: none; }
+  .bar .track { fill: Canvas; stroke: CanvasText; }
+  .bar .fill { fill: CanvasText; }
+}

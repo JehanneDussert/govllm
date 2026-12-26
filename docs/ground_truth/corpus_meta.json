@@ -1,0 +1,6 @@
+{
+  "_comment": "Facts about corpus.json that the file itself does not hold. published = first commit that holds test cases: 34 of the 49 cases on 2026-05-13 (2d3e6c6, back/evaluation/scripts/seed_groundtruth.py and _seed_new_cases.py); the full corpus.json followed on 2026-05-19 (191ab98).",
+  "version": "v1",
+  "published": "2026-05-13",
+  "annotators": 1
+}

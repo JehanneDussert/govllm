@@ -157,6 +157,8 @@ Two separate steps — skipping the first is a documented silent-failure trap:
 
    To diagnose: test the model directly against LiteLLM (bypassing the app) with a realistic-length prompt and a generous `max_tokens` (4000+). If `finish_reason: "stop"` and valid JSON come back where the default budget failed, add the model to `extended_token_models` in `model_quirks.json` — don't guess at a fix without reproducing the failure first.
 
+Once its test-retest runs are published, add its release date to `docs/benchmark/models.json` and rebuild the leaderboard page: see the top of `scripts/build_leaderboard.py`.
+
 ## Proposing a new governance profile or criterion
 
 1. Pick the regulatory anchor(s) the criterion maps to (AI Act article, GDPR article, ANSSI guideline, NIS2 article, etc.) — every criterion in this project traces back to a specific text, not a vague principle.
