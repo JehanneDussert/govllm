@@ -25,7 +25,7 @@ W, X0, X1, TOP, ROW = 640, 226, 540, 106, 34
 def ranked(data: dict) -> list[dict]:
     """Judges by agreement, with shared ranks. A new rank starts when the 95% CI no longer
     overlaps that of the first judge of the current rank, or when judges stop being better
-    than the constant judge (Holm-adjusted p)."""
+    than the constant judge (positive difference, Holm-adjusted p < 0.05)."""
     versus = data["chance_corrected"]["validity_minus_constant"]
     judges = [{"name": name, "agreement": v["pooled"]["estimate"], "ci": v["pooled"]["ci95"],
                "better": versus[name]["better_than_constant"]}

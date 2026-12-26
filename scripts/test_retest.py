@@ -43,7 +43,10 @@ three orderings per case; unusable answers excluded, worst case (unusable = 0) r
 
 Chance-corrected agreement (section "chance_corrected"): Cohen's kappa of judge answers
 vs expected answers per judge and ordering, and a family of 8 tests "better than a
-constant compliant judge" (Holm, Bonferroni).
+constant compliant judge" (Holm, Bonferroni). Rule, the same as in the govllm library
+(back/govllm-core/src/govllm/validation.py): a judge is better when the difference is
+positive and its Holm-adjusted p is below 0.05; "borderline" when it is better but its
+Bonferroni-adjusted CI touches or crosses 0.
 
 Specialised panel (section "panel"): each criterion assigned to its most valid judge,
 compared with the best single judge on the same runs (in-sample: the panel is chosen on
@@ -265,6 +268,16 @@ def cohen_kappa(tt, tf, ft, ff):
     return None if pe == 1 else (po - pe) / (1 - pe)
 
 
+def decide(vs_const: dict, alpha: float = 0.05):
+    """Adds to each comparison with the constant judge, after holm():
+    better_than_constant: positive difference (the test is two-sided) and Holm p < alpha;
+    borderline: better, but the Bonferroni CI touches or crosses 0.
+    Same rule as govllm.validation (better_than_constant, _borderline)."""
+    for v in vs_const.values():
+        v["better_than_constant"] = v["estimate"] > 0 and v["p_holm"] < alpha
+        v["borderline"] = v["better_than_constant"] and v["ci_bonferroni"][0] <= 0
+
+
 def chance_corrected(data, judges, B):
     """Cohen's kappa (judge answer vs expected, over sub-questions) per judge and ordering,
     and the comparison with a constant "compliant" judge.
@@ -273,7 +286,7 @@ def chance_corrected(data, judges, B):
     with equal weight. Kappa CIs: case bootstrap, unadjusted (estimates, not tests).
     Family "better than constant compliant" (8 tests): per case, pooled validity minus the
     validity of answering true everywhere (share of compliant expected answers of the
-    case); Holm p and Bonferroni CI.
+    case); Holm p and Bonferroni CI, then decide().
     """
     kappas, vs_const = {}, {}
     for j in judges:
@@ -308,8 +321,7 @@ def chance_corrected(data, judges, B):
             diff[c] = [statistics.mean(v) - const]
         vs_const[label(j)] = cluster_bootstrap(diff, B, f"vs_constant:{j}")
     holm(vs_const)
-    for v in vs_const.values():
-        v["better_than_constant"] = v["ci_bonferroni"][0] > 0
+    decide(vs_const)
     const_validity = statistics.mean(
         sum(1 for x in row["expected"].values() if x is True) / len(row["expected"])
         for row in data[(judges[0], ORIG[0])].values())

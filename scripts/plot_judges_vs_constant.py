@@ -71,7 +71,7 @@ def render(data: dict, theme: dict) -> str:
         text(W - 16, y + 4.5, f"{100 * est:.1f}%", 13, "ink", "end")
     text(24, height - 32, "49 cases, one annotator, five criteria pooled, three question orders. "
          "Pinned Ollama 0.32.15, temperature 0.", 12, "muted")
-    text(24, height - 14, "“Better”: Holm-adjusted p < 0.05 over the eight judges. "
+    text(24, height - 14, f"“Better”: positive difference, Holm-adjusted p < 0.05 over the {len(judges)} judges. "
          "Small corpus: wide intervals.", 12, "muted")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" '
             f'height="{height}" role="img" font-family="{FONT}"><title>{escape(title)}</title>'
