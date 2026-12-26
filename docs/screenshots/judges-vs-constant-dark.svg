@@ -55,4 +55,4 @@
 <circle cx="352.9" cy="393.0" r="6" stroke-width="2" fill="#191919" stroke="#8a8a8a"/>
 <text x="824.0" y="397.5" font-size="13" fill="#efefef" text-anchor="end" font-weight="400">49.7%</text>
 <text x="24.0" y="460.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">49 cases, one annotator, five criteria pooled, three question orders. Pinned Ollama 0.32.15, temperature 0.</text>
-<text x="24.0" y="478.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">“Better”: Holm-adjusted p &lt; 0.05 over the eight judges. Small corpus: wide intervals.</text></svg>
+<text x="24.0" y="478.0" font-size="12" fill="#9c9c9c" text-anchor="start" font-weight="400">“Better”: positive difference, Holm-adjusted p &lt; 0.05 over the 8 judges. Small corpus: wide intervals.</text></svg>

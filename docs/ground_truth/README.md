@@ -89,7 +89,7 @@ A judge that answers "compliant" to every sub-question scores 51.5% (`chance_cor
   <img src="../screenshots/judges-vs-constant-light.svg" alt="Agreement with human ground truth for eight small LLM judges. ministral-3:8b 83.3%, gemma4:e4b 83.0%, granite4 68.7%, gemma3:4b 68.1% and phi4-mini 64.4% do better than a judge that always answers compliant (51.5%). mistral:7b 51.5%, qwen3:1.7b 50.2% and lfm2.5:1.2b-thinking 49.7% do not.">
 </picture>
 
-Drawn by `scripts/plot_judges_vs_constant.py`. The leaderboard of the main README is drawn by `scripts/plot_leaderboard.py`: judges share a rank when their confidence intervals overlap that of the first judge of the rank; judges that are not better than the constant judge are ranked in a separate group.
+Drawn by `scripts/plot_judges_vs_constant.py`. The leaderboard of the main README is drawn by `scripts/plot_leaderboard.py`: judges share a rank when their confidence intervals overlap that of the first judge of the rank; judges that are not better than the constant judge (positive difference, Holm-adjusted p < 0.05) are ranked in a separate group.
 
 ### Per-order breakdown
 
@@ -192,8 +192,13 @@ Every stored result carries a `run_label`. `main` is the set every analysis read
 **Test-retest analysis**: `python scripts/test_retest.py gt_all.csv` reads a read-only CSV export of `groundtruth_results` (the `COPY (SELECT …)` command is in the script's docstring) and writes `analysis/test_retest.json`. Sections:
 - `protocol`: unusable answers, then per judge the flip rate, Krippendorff's α and the dispersion of validity over the 5 original-order repetitions. Family 1 compares order with repetition and family 2 compares a majority vote with a single call, each with Holm and Bonferroni.
 - `validity`: agreement from the repeated runs only (with model digest), per ordering and pooled.
-- `chance_corrected`: Cohen's κ (judge vs expected answers, over sub-questions) per judge and ordering, with CI; family of 8 tests "better than a constant compliant judge" (51.5 %), Holm and Bonferroni.
+- `chance_corrected`: Cohen's κ (judge vs expected answers, over sub-questions) per judge and ordering, with CI; family of 8 tests "better than a constant compliant judge" (51.5 %), Holm and Bonferroni. `better_than_constant`: positive difference and Holm-adjusted p < 0.05. `borderline`: better, but the Bonferroni-adjusted CI touches or crosses 0.
 - `exploratory`: the paper's May runs vs the repetitions, per-criterion order deltas, signed order effects.
+
+> **Change of rule for `better_than_constant`: proposed on 24 December 2026, adopted on 26 December 2026.** Until then, a judge was "better" when its Bonferroni-adjusted CI stayed above 0. The rule is now the one of the `govllm` library: positive difference and Holm-adjusted p < 0.05, with a `borderline` flag when the Bonferroni-adjusted CI touches or crosses 0. It was changed before the verdicts of three new judges were computed.
+>
+> - With the 8 published judges, no status changes and none is borderline.
+> - With 11 judges, both corrections cover more comparisons. The former rule would have downgraded `granite4`, whatever the results of the new judges (lower bound of its CI: +0.2 pp with 8 judges, −0.7 pp with 11). The new rule keeps it above the constant judge, flagged as borderline (Holm-adjusted p: 0.022 with 8 judges, 0.039 at most with 11).
 
 Results of the run of 2026-10-23/25 (Ollama 0.32.15):
 - At temperature 0, seven of the eight judges return identical answers on all 5 repetitions. Each repetition reloaded the judge, then ran the 49 cases one after another in the same order: this is determinism for the same sequence of calls, not for any single call (Ollama reuses the previous prompt's computation, see `docs/inference_stack.md`). The exception is ministral-3:8b, with a 3.0 % flip rate and α = 0.94 [0.89, 0.98].
