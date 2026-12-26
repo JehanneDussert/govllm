@@ -2,7 +2,7 @@
 
 - data/leaderboard.json is exactly what scripts/build_leaderboard.py writes;
 - the page holds no figure of its own and asks nothing to another site.
-About 15 s.
+About 30 s.
 """
 
 import re
@@ -33,6 +33,19 @@ def script():
 def test_data_is_up_to_date(script):
     committed = (SPACE / "data" / "leaderboard.json").read_text(encoding="utf-8")
     assert script.dumps(script.build()) == committed, "run scripts/build_leaderboard.py"
+
+
+def test_borderline_comes_from_the_published_analysis(script, monkeypatch):
+    read = script._json
+
+    def with_one_borderline(path):
+        data = read(path)
+        if path == script.TEST_RETEST:
+            data["chance_corrected"]["validity_minus_constant"]["granite4"]["borderline"] = True
+        return data
+
+    monkeypatch.setattr(script, "_json", with_one_borderline)
+    assert [j["name"] for j in script.build()["judges"] if j["borderline"]] == ["granite4"]
 
 
 def test_release_date_decides_the_flag(script):

@@ -90,6 +90,7 @@ function drawRanking(data) {
       drawn = true
     }
     const name = el('th', { scope: 'row' }, ...judgeName(j.name))
+    if (j.borderline) name.append(' ', el('span', { className: 'flag' }, VERDICTS.borderline))
     if (j.released_after_corpus) {
       name.append(' ', el('span', { className: 'flag' }, 'Released after the corpus'))
     }
@@ -102,6 +103,7 @@ function drawRanking(data) {
     `Agreement with human ground truth, with its ${data.rules.ci_level}% confidence interval. ` +
     'Same rank: no clear difference. The dashed line is a judge that always says “compliant”.'
 
+  byId('ranking-borderline').hidden = !data.judges.some((j) => j.borderline)
   if (data.judges.some((j) => j.released_after_corpus)) {
     const month = new Date(`${data.corpus.published}T00:00:00Z`)
       .toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })

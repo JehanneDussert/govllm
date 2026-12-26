@@ -96,6 +96,7 @@ def build() -> dict:
         raise SystemExit("test_retest.json and gt_all.csv.gz do not hold the same judges: "
                          f"{sorted(set(cards) ^ set(data['validity']))}")
 
+    versus = data["chance_corrected"]["validity_minus_constant"]
     first = next(iter(cards.values()))
     criteria = [e for e in first.entries.values() if e.kind == "criterion"]
     judges = [{
@@ -104,6 +105,7 @@ def build() -> dict:
         "agreement": j["agreement"],
         "ci95": j["ci"],
         "better_than_baseline": j["better"],
+        "borderline": versus[j["name"]]["borderline"],
         **release(j["name"], published),
         "criteria": {e.source_criterion: {"verdict": verdict(e),
                                           "agreement": e.agreement.estimate}

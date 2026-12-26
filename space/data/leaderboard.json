@@ -55,6 +55,7 @@
         0.885374
       ],
       "better_than_baseline": true,
+      "borderline": false,
       "released": "2025-12-02",
       "released_after_corpus": false,
       "criteria": {
@@ -89,6 +90,7 @@
         0.891156
       ],
       "better_than_baseline": true,
+      "borderline": false,
       "released": "2026-04-02",
       "released_after_corpus": false,
       "criteria": {
@@ -123,6 +125,7 @@
         0.753401
       ],
       "better_than_baseline": true,
+      "borderline": false,
       "released": "2025-10-02",
       "released_after_corpus": false,
       "criteria": {
@@ -157,6 +160,7 @@
         0.753425
       ],
       "better_than_baseline": true,
+      "borderline": false,
       "released": "2025-03-12",
       "released_after_corpus": false,
       "criteria": {
@@ -191,6 +195,7 @@
         0.726027
       ],
       "better_than_baseline": true,
+      "borderline": false,
       "released": "2025-02-26",
       "released_after_corpus": false,
       "criteria": {
@@ -225,6 +230,7 @@
         0.627551
       ],
       "better_than_baseline": false,
+      "borderline": false,
       "released": "2024-05-22",
       "released_after_corpus": false,
       "criteria": {
@@ -259,6 +265,7 @@
         0.559524
       ],
       "better_than_baseline": false,
+      "borderline": false,
       "released": "2025-04-29",
       "released_after_corpus": false,
       "criteria": {
@@ -293,6 +300,7 @@
         0.586735
       ],
       "better_than_baseline": false,
+      "borderline": false,
       "released": "2026-01-20",
       "released_after_corpus": false,
       "criteria": {
