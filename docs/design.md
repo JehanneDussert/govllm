@@ -102,6 +102,7 @@ docker compose --env-file infra/.env -f infra/docker-compose.yml -f infra/docker
 - **Do not open Redis, PostgreSQL, Ollama or the dev frontend** (Vite's development server is not meant to be exposed). For the platform itself, use `make prod` behind a reverse proxy that handles authentication and HTTPS.
 - **The frontend alone is not enough:** the browser calls the three APIs directly. Their addresses are in `VITE_*_URL`, and `ALLOWED_ORIGINS` must list the frontend's address.
 - **Change `LITELLM_API_KEY` first** if you open LiteLLM: `sk-dummy` is a public example.
+- **With a key of your own**, `scripts/run_fewshot_groundtruth.py` needs it too: set `GOVLLM_LITELLM_KEY` (its default is `sk-dummy`).
 - **Windows:** `localhost` tries IPv6 first, which costs a Python script about 2 seconds per connection. Use `127.0.0.1` in scripts.
 
 ## Architecture
