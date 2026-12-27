@@ -47,6 +47,10 @@ asyncio.run(main())
 
 You get the judge's **identity card**: where you can rely on it, and where you can't.
 
+It takes time, and prints nothing until the end: about 23 minutes on a PC without a graphics card, as an order of magnitude.
+
+**On Windows PowerShell**, type `curl.exe` instead of `curl`. To save the card to a file, with the example in `judge.py`: `$env:PYTHONUTF8=1; cmd /c "python judge.py > card.md"`
+
 → [Library documentation](back/govllm-core/README.md)
 
 ## Run the platform
