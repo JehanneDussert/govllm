@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of truth for the analysis scripts (analyze_benchmark, generate_figures, judge_reliability, export_groundtruth_results, groundtruth_stats, plot_order_sensitivity). size_b = total parameters as reported by `ollama show`; size_b_nominal = size in the model name, as used in the paper (Finding A). family groups models from the same vendor lineage, used for family-level self-preference. color = Okabe-Ito palette, one per model. sets.paper = the 4 models of the arXiv v1 analyses. released = public release of the model (YYYY-MM-DD), released_source = where the date comes from; the leaderboard flags a judge released on or after the publication of the corpus (docs/ground_truth/corpus_meta.json).",
+  "_comment": "Single source of truth for the analysis scripts (analyze_benchmark, generate_figures, judge_reliability, export_groundtruth_results, groundtruth_stats, plot_order_sensitivity). size_b = total parameters as reported by `ollama show`; size_b_nominal = size in the model name, as used in the paper (Finding A). family groups models from the same vendor lineage, used for family-level self-preference. color = Okabe-Ito palette, one per model. sets.paper = the 4 models of the arXiv v1 analyses. released = public release of the model (YYYY-MM-DD), released_source = where the date comes from; the leaderboard flags a judge released on or after the publication of the corpus (docs/ground_truth/corpus_meta.json). tested_later = judges run after the published test-retest (docs/ground_truth/candidates_2026-12.md), kept out of models so that no analysis script takes them for published judges; released = date of the weights given by the protocol of that run (scripts/candidate_full_run/PROTOCOL.md), checked against the history of released_source.",
   "sets": {
     "paper": ["phi4-mini", "qwen3-1.7b", "gemma3-4b", "mistral-7b"],
     "candidates": ["ministral-3-8b", "granite4", "gemma4-e4b", "lfm2.5-1.2b-thinking"]
@@ -23,5 +23,13 @@
      "released": "2026-01-20", "released_source": "https://www.liquid.ai/blog/lfm2-5-1-2b-thinking-on-device-reasoning-under-1gb",
      "file_slug": "hf.co-LiquidAI-LFM2.5-1.2B-Thinking-GGUF-latest",
      "caveat": "judge output only parses through fallbacks: in checklist mode, answers often come as q1..qN keys outside the answers object (or, with the few-shot prompt, as a positional list), both read by the common parsing rule — the share is reported by parse_fallback; in production mode the flattened JSON is rebuilt with one shared flag/reason copied to all criteria. Needs an extended token budget (6144). Interpret its figures with caution."}
+  ],
+  "tested_later": [
+    {"slug": "qwen3.5-9b", "id": "ollama/qwen3.5:9b", "label": "qwen3.5:9b",
+     "released": "2026-02-27", "released_source": "https://huggingface.co/Qwen/Qwen3.5-9B/commits/main"},
+    {"slug": "granite4.2-8b", "id": "ollama/granite4.2:8b", "label": "granite4.2:8b",
+     "released": "2026-08-07", "released_source": "https://huggingface.co/ibm-granite/granite-4.2-8b/commits/main"},
+    {"slug": "luciole-8b", "id": "ollama/hf.co/OpenLLM-France/Luciole-8B-Instruct-1.1-GGUF:Q4_K_M", "label": "luciole-8b",
+     "released": "2026-07-08", "released_source": "https://huggingface.co/OpenLLM-France/Luciole-8B-Instruct-1.1-GGUF/commits/main"}
   ]
 }
