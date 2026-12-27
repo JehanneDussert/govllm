@@ -89,7 +89,7 @@ A judge that answers "compliant" to every sub-question scores 51.5% (`chance_cor
   <img src="../screenshots/judges-vs-constant-light.svg" alt="Agreement with human ground truth for eight small LLM judges. ministral-3:8b 83.3%, gemma4:e4b 83.0%, granite4 68.7%, gemma3:4b 68.1% and phi4-mini 64.4% do better than a judge that always answers compliant (51.5%). mistral:7b 51.5%, qwen3:1.7b 50.2% and lfm2.5:1.2b-thinking 49.7% do not.">
 </picture>
 
-Drawn by `scripts/plot_judges_vs_constant.py`. The leaderboard of the main README is drawn by `scripts/plot_leaderboard.py` from `space/data/leaderboard.json`: all the judges, including the three [tested in December 2026](candidates_2026-12.md) (`†`), sorted by agreement. It is not a ranking: small gaps mean little. Blue bars are the judges better than the constant judge (positive difference, Holm-adjusted p < 0.05).
+Drawn by `scripts/plot_judges_vs_constant.py`. The leaderboard of the main README is drawn by `scripts/plot_leaderboard.py` from `space/data/leaderboard.json`: all the judges, including the three [tested in December 2026](candidates_2026-12.md) (`¹`), sorted by agreement. It is not a ranking: small gaps mean little. Blue bars are the judges better than the constant judge (positive difference, Holm-adjusted p < 0.05).
 
 ### Per-order breakdown
 

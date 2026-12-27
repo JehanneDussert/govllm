@@ -210,8 +210,8 @@ def build() -> dict:
         # One note for the page and for the image of the README
         "notes": {
             "order": "Sorted by agreement, not a ranking: small gaps mean little.",
-            "tested_later": f"† Tested in {month}, without the earlier tuning on these cases.",
-            "released_after_corpus": "* Released after the cases were public: the score may be too high.",
+            "tested_later": f"¹ Tested in {month}, without the earlier tuning on these cases.",
+            "released_after_corpus": "² Released after the cases were public: the score may be too high.",
         },
     }
 

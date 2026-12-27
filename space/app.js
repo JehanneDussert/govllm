@@ -83,11 +83,11 @@ function score(value, baseline, ci) {
 
 /** Header cell of a judge, with the marks explained in the note. */
 function judgeHeader(data, j, ...more) {
-  const marks = [[j.tested_later, '†', `tested in ${monthName(data.tested_later.month)}`],
-    [j.released_after_corpus, '*', 'released after the cases were public']].filter(([on]) => on)
+  const marks = [[j.tested_later, '¹', `tested in ${monthName(data.tested_later.month)}`],
+    [j.released_after_corpus, '²', 'released after the cases were public']].filter(([on]) => on)
   const name = el('th', { scope: 'row' }, ...judgeName(j.name))
   if (marks.length) {
-    name.append(' ', hide(el('span', { className: 'dagger' }, marks.map(([, sign]) => sign).join(''))),
+    name.append(' ', hide(el('span', { className: 'ref' }, marks.map(([, sign]) => sign).join(' '))),
       el('span', { className: 'sr' }, `(${marks.map(([, , words]) => words).join(', ')})`))
   }
   name.append(...more)
@@ -119,7 +119,7 @@ function drawJudges(data) {
 
   // The words of the note come from the data; those on the later run link to its page
   const { order, tested_later: later, released_after_corpus: released } = data.notes
-  const [, sign, run, rest] = later.match(/^(† )([^,]+)(.*)$/)
+  const [, sign, run, rest] = later.match(/^(¹ )([^,]+)(.*)$/)
   byId('notes').append(`${order} ${sign}`, el('a', { href: data.tested_later.page }, run), `${rest} ${released}`)
 
   const note = byId('borderline-note')
@@ -172,7 +172,7 @@ function drawCriteria(data) {
   const [low, high] = [Math.min(...counts), Math.max(...counts)]
   const range = low === high ? low : `${low} to ${high}`
   byId('criteria-intro').textContent =
-    `Agreement with human ground truth on each criterion, over ${range} cases each. † and *: see the note above.`
+    `Agreement with human ground truth on each criterion, over ${range} cases each. ¹ and ²: see the note above.`
   byId('rule-usable').textContent =
     `clearly better than always giving the same answer, and at least ${(100 * data.rules.agreement_floor).toFixed(0)}% agreement.`
 }

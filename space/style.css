@@ -71,7 +71,7 @@ table { width: 100%; margin-top: 16px; border-collapse: collapse; }
 th, td { padding: 11px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
 thead th { font-size: 0.9rem; font-weight: 600; color: var(--muted); }
 tbody th { font-weight: 400; }
-.dagger { color: var(--muted); }
+.ref { color: var(--muted); white-space: nowrap; }
 
 .judges th:first-child { width: 36%; }
 .score { display: grid; grid-template-columns: 1fr 58px 86px; gap: 14px; align-items: center; }

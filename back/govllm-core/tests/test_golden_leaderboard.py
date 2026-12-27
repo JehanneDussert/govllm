@@ -85,11 +85,12 @@ def test_note_and_marks(plot, board):
     """One note, written once in the data; the page and the image both read it."""
     assert " ".join(board["notes"].values()) == (
         "Sorted by agreement, not a ranking: small gaps mean little. "
-        "† Tested in December 2026, without the earlier tuning on these cases. "
-        "* Released after the cases were public: the score may be too high.")
+        "¹ Tested in December 2026, without the earlier tuning on these cases. "
+        "² Released after the cases were public: the score may be too high.")
+    # Not "†": next to a name, it reads as "deceased"
     marks = {j["name"]: plot.marks(j) for j in board["judges"]}
     assert {name: m for name, m in marks.items() if m} == {
-        "qwen3.5:9b": "†", "granite4.2:8b": "†*", "luciole-8b": "†*"}
+        "qwen3.5:9b": "¹", "granite4.2:8b": "¹ ²", "luciole-8b": "¹ ²"}
 
 
 def test_readme_image_is_up_to_date(plot, board):
