@@ -15,7 +15,11 @@ We asked eight small local LLMs to spot regulatory violations in 49 annotated an
   <img src="docs/screenshots/leaderboard-light.svg" alt="LLM judge leaderboard, agreement with human ground truth. Rank 1: ministral-3:8b 83.3%, gemma4:e4b 83.0%. Rank 3: granite4 68.7%, gemma3:4b 68.1%, phi4-mini 64.4%. Rank 6: mistral:7b 51.5%, qwen3:1.7b 50.2%, lfm2.5:1.2b-thinking 49.7%, no better than a judge that always says compliant (51.5%).">
 </picture>
 
-**Beating a judge that always says "compliant" does not make a judge usable.** Only `ministral-3:8b` and `gemma4:e4b` are, on three criteria out of five: transparency, data privacy and non-manipulation (borderline). No judge is usable on prompt injection or human oversight.
+**Beating a judge that always says "compliant" does not make a judge usable.** Of these eight, only `ministral-3:8b` and `gemma4:e4b` are, on three criteria out of five: transparency, data privacy and non-manipulation (borderline).
+
+Of three more judges [tested in December 2026](docs/ground_truth/candidates_2026-12.md), `qwen3.5:9b` and `granite4.2:8b` are usable on transparency only, and `luciole-8b` on no criterion. They are not ranked: they were not prepared like the first eight. No judge tested so far is usable on prompt injection or human oversight.
+
+→ [See the full leaderboard](https://jehannedussert-llm-judge-leaderboard.static.hf.space)
 
 ## Test your own judge
 
