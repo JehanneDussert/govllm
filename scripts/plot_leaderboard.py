@@ -24,8 +24,8 @@ W, X0, X1, TOP, ROW = 640, 226, 540, 106, 34
 
 
 def marks(judge: dict) -> str:
-    """The marks explained in the note: † tested later, * released after the cases."""
-    return "†" * judge["tested_later"] + "*" * judge["released_after_corpus"]
+    """The marks explained in the note: ¹ tested later, ² released after the cases."""
+    return " ".join("¹" * judge["tested_later"] + "²" * judge["released_after_corpus"])
 
 
 def render(board: dict, t: dict) -> str:

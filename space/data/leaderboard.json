@@ -461,7 +461,7 @@
   },
   "notes": {
     "order": "Sorted by agreement, not a ranking: small gaps mean little.",
-    "tested_later": "† Tested in December 2026, without the earlier tuning on these cases.",
-    "released_after_corpus": "* Released after the cases were public: the score may be too high."
+    "tested_later": "¹ Tested in December 2026, without the earlier tuning on these cases.",
+    "released_after_corpus": "² Released after the cases were public: the score may be too high."
   }
 }

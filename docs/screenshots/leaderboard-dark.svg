@@ -9,11 +9,11 @@
 <rect x="226" y="143" width="314.0" height="14" rx="4" fill="#262c36"/>
 <rect x="226" y="143" width="260.6" height="14" rx="4" fill="#338ced"/>
 <text x="616.0" y="155.0" font-size="15" fill="#f0f6fc" text-anchor="end" font-weight="600">83.0%</text>
-<text x="24.0" y="189.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">qwen3.5:9b <tspan fill="#9198a1">†</tspan></text>
+<text x="24.0" y="189.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">qwen3.5:9b <tspan fill="#9198a1">¹</tspan></text>
 <rect x="226" y="177" width="314.0" height="14" rx="4" fill="#262c36"/>
 <rect x="226" y="177" width="257.9" height="14" rx="4" fill="#338ced"/>
 <text x="616.0" y="189.0" font-size="15" fill="#f0f6fc" text-anchor="end" font-weight="600">82.1%</text>
-<text x="24.0" y="223.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">granite4.2:8b <tspan fill="#9198a1">†*</tspan></text>
+<text x="24.0" y="223.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">granite4.2:8b <tspan fill="#9198a1">¹ ²</tspan></text>
 <rect x="226" y="211" width="314.0" height="14" rx="4" fill="#262c36"/>
 <rect x="226" y="211" width="256.3" height="14" rx="4" fill="#338ced"/>
 <text x="616.0" y="223.0" font-size="15" fill="#f0f6fc" text-anchor="end" font-weight="600">81.6%</text>
@@ -41,11 +41,11 @@
 <rect x="226" y="415" width="314.0" height="14" rx="4" fill="#262c36"/>
 <rect x="226" y="415" width="155.9" height="14" rx="4" fill="#7d8590"/>
 <text x="616.0" y="427.0" font-size="15" fill="#f0f6fc" text-anchor="end" font-weight="600">49.7%</text>
-<text x="24.0" y="461.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">luciole-8b <tspan fill="#9198a1">†*</tspan></text>
+<text x="24.0" y="461.0" font-size="15" fill="#f0f6fc" text-anchor="start" font-weight="400">luciole-8b <tspan fill="#9198a1">¹ ²</tspan></text>
 <rect x="226" y="449" width="314.0" height="14" rx="4" fill="#262c36"/>
 <rect x="226" y="449" width="151.4" height="14" rx="4" fill="#7d8590"/>
 <text x="616.0" y="461.0" font-size="15" fill="#f0f6fc" text-anchor="end" font-weight="600">48.2%</text>
 <path d="M387.8 100V474" stroke="#f0f6fc" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="24.0" y="503.0" font-size="13" fill="#9198a1" text-anchor="start" font-weight="400">Sorted by agreement, not a ranking: small gaps mean little.</text>
-<text x="24.0" y="523.0" font-size="13" fill="#9198a1" text-anchor="start" font-weight="400">† Tested in December 2026, without the earlier tuning on these cases.</text>
-<text x="24.0" y="543.0" font-size="13" fill="#9198a1" text-anchor="start" font-weight="400">* Released after the cases were public: the score may be too high.</text></svg>
+<text x="24.0" y="523.0" font-size="13" fill="#9198a1" text-anchor="start" font-weight="400">¹ Tested in December 2026, without the earlier tuning on these cases.</text>
+<text x="24.0" y="543.0" font-size="13" fill="#9198a1" text-anchor="start" font-weight="400">² Released after the cases were public: the score may be too high.</text></svg>
