@@ -5,6 +5,30 @@ All notable changes to the `govllm` package are listed here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/). Release candidates (`rcN`) go to
 TestPyPI, final releases to PyPI. A tag `govllm-v<version>` marks each release.
 
+## [0.1.1] - 2026-12-27
+
+Documentation only: the package behaves exactly as 0.1.0. Same API, prompts, request
+bodies, parsing, statistics and verdict rules.
+
+### Documentation
+
+- The package description, the README and the package docstring no longer suggest that
+  GovLLM only evaluates small or local models. It works with any model behind an
+  OpenAI-compatible API, whatever its size, local or hosted, provided it accepts
+  `temperature: 0` and `max_tokens`. The project's published results cover small local
+  models only, because of the author's hardware.
+- The README links directly to the known issues in arXiv v1, which moved out of the
+  project README.
+
+### Tests (in the sdist, not in the wheel)
+
+- New golden test: the published identity cards of three candidate judges are rebuilt
+  from their published answers (`test_golden_candidates.py`).
+- The golden test of the statistics follows the project's reference analysis, whose
+  "better than constant" flag now uses the rule the library already applied: the
+  Holm-adjusted p decides, and a Bonferroni CI that touches or crosses 0 adds the
+  `borderline` reserve.
+
 ## [0.1.0] - 2026-12-23
 
 First release of GovLLM as a Python package. Alpha: the API may still change.
@@ -133,4 +157,5 @@ the lowest allowed versions of both, and on Python 3.14.
 
 EUPL-1.2.
 
+[0.1.1]: https://github.com/JehanneDussert/govllm/tree/govllm-v0.1.1/back/govllm-core
 [0.1.0]: https://github.com/JehanneDussert/govllm/tree/govllm-v0.1.0/back/govllm-core

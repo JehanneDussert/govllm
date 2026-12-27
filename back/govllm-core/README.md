@@ -2,14 +2,19 @@
 
 **Certify the judges, not compliance.**
 
-GovLLM measures, criterion by criterion, whether a local LLM judge does better than
+GovLLM measures, criterion by criterion, whether an LLM judge does better than
 a constant judge against a human ground truth, and records that evidence in a dated,
 reproducible identity card for the judge. A criterion is an *indicator, not proof of
 compliance*: it is aligned with a regulatory text, but most of the obligations it
 cites bind providers or deployers at system level and cannot be observed in a single
 response.
 
-> **Status: alpha (0.1.0).** The API may still change. This version contains the
+It works with any model behind an OpenAI-compatible API, whatever its size, local or
+hosted, provided it accepts `temperature: 0` and `max_tokens`. The project's published
+results cover small local models only, because that is what the author's hardware can
+run.
+
+> **Status: alpha (0.1.1).** The API may still change. This version contains the
 > validated criteria and their derived views, the judge prompts, the parsing of
 > judge outputs, the statistics, the result schemas, the `Judge` with its injected
 > OpenAI-compatible client, `validate` with the judge's identity card, and the
@@ -135,7 +140,7 @@ asyncio.run(main())
 - **Failures are results.** A failed call, or an output without JSON, is retried
   after a warm-up request, then recorded with its status and raw output. A score
   without a usable value is excluded with its reason.
-- **Async API.** The methods are coroutines. There is no synchronous wrapper in 0.1.0.
+- **Async API.** The methods are coroutines. There is no synchronous wrapper in this version.
 
 ## validate and the judge's identity card
 
