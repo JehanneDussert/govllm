@@ -1,0 +1,6 @@
+{
+ "_comment": "sha256 over the 147 request bodies of each model (3 orders x 49 cases), full_run.requests_digest",
+ "qwen3.5-9b": "a9e2f227008b8252a3727ebf3206fea2285dc3b05fe5a258a084abc8d967422d",
+ "granite4.2-8b": "d026afeca9f59f05eae93a661edcf294d5e0d662bcaf2053a1f292a91325db85",
+ "luciole-8b": "8e4f235829e49e46a7510eebae4769ad6e3e0f749e15cc955937b22d8aead873"
+}

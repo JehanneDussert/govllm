@@ -1,0 +1,12 @@
+{
+  "_comment": "Request parameters of the three candidate judges, for govllm.ModelQuirks.from_file. The packaged model_quirks.json (the 8 published judges) is not modified. no_think_models gives think=false and no max_tokens in checklist mode, but also appends ' /no_think' to the prompt: full_run.py removes that suffix (CandidateQuirks), so these verdicts cannot be reproduced with this file alone on govllm 0.1.0.",
+  "no_think_models": [
+    "ollama/qwen3.5:9b",
+    "ollama/granite4.2:8b",
+    "ollama/hf.co/OpenLLM-France/Luciole-8B-Instruct-1.1-GGUF:Q4_K_M"
+  ],
+  "extended_token_models": [],
+  "large_ctx_models": [],
+  "extended_max_tokens": 6144,
+  "extended_num_ctx": 8192
+}
