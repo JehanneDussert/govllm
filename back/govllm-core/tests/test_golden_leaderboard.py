@@ -90,6 +90,18 @@ def test_judges_tested_later(script, board):
     assert later["luciole-8b"]["unusable_answers"] == 19
 
 
+def test_unusable_answers_of_the_ranked_judges(script, board):
+    text = gzip.decompress(script.ANSWERS.read_bytes()).decode("utf-8")
+    runs = [r for r in DictReader(io.StringIO(text)) if r["run_label"].startswith("retest-")]
+    bad = [r for r in runs if r["status"] != "ok"]
+    # Not the same cause for every judge, so the page only says "unusable"
+    assert {r["status"] for r in bad} == {"json_error", "parse_error"}
+    assert {j["answers"] for j in board["judges"]} == {441}
+    assert sum(j["unusable_answers"] for j in board["judges"]) == len(bad)
+    assert {j["name"]: j["unusable_answers"] for j in board["judges"] if j["unusable_answers"]} == {
+        "gemma3:4b": 6, "phi4-mini": 2, "lfm2.5:1.2b-thinking": 2}
+
+
 def test_release_dates_are_those_of_the_protocol(script):
     protocol = (SCRIPTS / "candidate_full_run" / "PROTOCOL.md").read_text(encoding="utf-8")
     for slug, model in script.registry.TESTED_LATER.items():

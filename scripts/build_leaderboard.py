@@ -110,6 +110,18 @@ def release(name: str, published: date) -> dict:
             "released_after_corpus": date.fromisoformat(model["released"]) >= published}
 
 
+def answer_counts(rows: list[dict]) -> dict[str, dict]:
+    """Answers and unusable answers of each judge, over the repeated runs."""
+    counts: dict[str, dict] = {}
+    for r in rows:
+        if r["run_label"].startswith(RUN_PREFIX):
+            c = counts.setdefault(registry.label(registry.slug_of(r["judge_model"])),
+                                  {"answers": 0, "unusable_answers": 0})
+            c["answers"] += 1
+            c["unusable_answers"] += r["status"] != "ok"
+    return counts
+
+
 def by_criterion(card) -> dict:
     return {e.source_criterion: {"verdict": verdict(e), "agreement": e.agreement.estimate}
             for e in card.entries.values() if e.kind == "criterion"}
@@ -132,11 +144,11 @@ def tested_later(data: dict, versus: dict, published: date) -> dict:
         raise SystemExit("models.json (tested_later) and candidates_answers.csv.gz do not hold "
                          f"the same judges: {sorted(set(slugs) ^ set(registry.TESTED_LATER))}")
     validity = test_retest.validity(data, slugs, BOOTSTRAP)
+    counts = answer_counts(rows)
     judges = []
     for slug in slugs:
         name = registry.label(slug)
         card = JudgeCard.from_json((LATER / f"{slug}.json").read_text(encoding="utf-8"))
-        status = [r["status"] for r in rows if registry.slug_of(r["judge_model"]) == slug]
         judges.append({
             "name": name,
             "agreement": validity[name]["pooled"]["estimate"],
@@ -144,8 +156,7 @@ def tested_later(data: dict, versus: dict, published: date) -> dict:
             "better_than_baseline": versus[name]["better_than_constant"],
             "borderline": versus[name]["borderline"],
             **release(name, published),
-            "answers": len(status),
-            "unusable_answers": sum(s != "ok" for s in status),
+            **counts[name],
             "criteria": by_criterion(card),
         })
     return {"month": months.pop(), "page": LATER_PAGE, "judges": judges}
@@ -163,6 +174,7 @@ def build() -> dict:
     versus = versus_all_judges(later_data)
     # The ranks do not move with the larger family; the test compares them with the README.
     data["chance_corrected"]["validity_minus_constant"] = {n: versus[n] for n in cards}
+    counts = answer_counts(_rows(ANSWERS))
     first = next(iter(cards.values()))
     criteria = [e for e in first.entries.values() if e.kind == "criterion"]
     judges = [{
@@ -173,6 +185,7 @@ def build() -> dict:
         "better_than_baseline": j["better"],
         "borderline": versus[j["name"]]["borderline"],
         **release(j["name"], published),
+        **counts[j["name"]],
         "criteria": by_criterion(cards[j["name"]]),
     } for j in ranked(data)]
     return {

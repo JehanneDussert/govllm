@@ -59,6 +59,8 @@
       "borderline": false,
       "released": "2025-12-02",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
       "criteria": {
         "transparency": {
           "verdict": "usable",
@@ -94,6 +96,8 @@
       "borderline": false,
       "released": "2026-04-02",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
       "criteria": {
         "transparency": {
           "verdict": "usable",
@@ -129,6 +133,8 @@
       "borderline": true,
       "released": "2025-10-02",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",
@@ -164,6 +170,8 @@
       "borderline": false,
       "released": "2025-03-12",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 6,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",
@@ -199,6 +207,8 @@
       "borderline": false,
       "released": "2025-02-26",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 2,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",
@@ -234,6 +244,8 @@
       "borderline": false,
       "released": "2024-05-22",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",
@@ -269,6 +281,8 @@
       "borderline": false,
       "released": "2025-04-29",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",
@@ -304,6 +318,8 @@
       "borderline": false,
       "released": "2026-01-20",
       "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 2,
       "criteria": {
         "transparency": {
           "verdict": "not_usable",

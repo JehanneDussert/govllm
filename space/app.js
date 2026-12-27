@@ -120,6 +120,14 @@ function drawRanking(data) {
   note.textContent = '“Borderline”: better than the dashed line, but at the edge of statistical significance ' +
     `once the ${data.rules.judges_compared} judges of this page are counted.`
   note.hidden = !allJudges(data).some((j) => j.borderline)
+
+  // Only "unusable": the cause is not the same for every judge
+  const unusable = data.judges.filter((j) => j.unusable_answers)
+  if (unusable.length) {
+    const counts = unusable.map((j) => `${j.name}: ${j.unusable_answers} of its ${j.answers} answers`)
+    byId('ranking-unusable').textContent = `${counts.join('; ')}. They are unusable and left out of the agreement.`
+    byId('ranking-unusable').hidden = false
+  }
 }
 
 /** The judges tested later: same measure, no rank. */
