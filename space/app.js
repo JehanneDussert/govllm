@@ -39,8 +39,6 @@ function compactPercent(x) {
   return [(100 * x).toFixed(1), el('span', { className: 'unit' }, '%')]
 }
 
-const allJudges = (data) => [...data.judges, ...data.tested_later.judges]
-
 /** 'December 2026' from '2026-12' or '2026-12-26'. */
 function monthName(day) {
   return new Date(`${day.slice(0, 7)}-01T00:00:00Z`)
@@ -83,21 +81,23 @@ function score(value, baseline, ci) {
     el('span', { className: 'value' }, percent(value)), interval)
 }
 
-/** Header cell of a judge, with its reserves. */
-function judgeHeader(j) {
+/** Header cell of a judge, with the marks explained in the note. */
+function judgeHeader(data, j, ...more) {
+  const marks = [[j.tested_later, '†', `tested in ${monthName(data.tested_later.month)}`],
+    [j.released_after_corpus, '*', 'released after the cases were public']].filter(([on]) => on)
   const name = el('th', { scope: 'row' }, ...judgeName(j.name))
-  if (j.borderline) name.append(' ', el('span', { className: 'flag' }, VERDICTS.borderline))
-  if (j.released_after_corpus) {
-    name.append(' ', el('span', { className: 'flag' }, 'Released after the corpus'))
+  if (marks.length) {
+    name.append(' ', hide(el('span', { className: 'dagger' }, marks.map(([, sign]) => sign).join(''))),
+      el('span', { className: 'sr' }, `(${marks.map(([, , words]) => words).join(', ')})`))
   }
+  name.append(...more)
   return name
 }
 
-function drawRanking(data) {
-  const body = byId('ranking').tBodies[0]
+function drawJudges(data) {
+  const body = byId('judges').tBodies[0]
   const base = data.baseline.agreement
   const line = el('tr', { className: 'baseline' },
-    el('td', {}, hide(el('span', {}, '–')), el('span', { className: 'sr' }, 'No rank')),
     el('th', { scope: 'row' }, 'Always says “compliant”',
       el('small', {}, 'Judges below are not clearly better')),
     el('td', {}, score(base, base)))
@@ -107,62 +107,39 @@ function drawRanking(data) {
       body.append(line)
       drawn = true
     }
-    body.append(el('tr', { className: [j.better_than_baseline && 'better', j.rank === 1 && 'first'].filter(Boolean).join(' ') },
-      el('td', {}, String(j.rank)), judgeHeader(j), el('td', {}, score(j.agreement, base, j.ci95))))
+    const flag = j.borderline ? [' ', el('span', { className: 'flag' }, VERDICTS.borderline)] : []
+    body.append(el('tr', { className: j.better_than_baseline ? 'better' : '' },
+      judgeHeader(data, j, ...flag), el('td', {}, score(j.agreement, base, j.ci95))))
   }
   if (!drawn) body.append(line)
 
-  byId('ranking-intro').textContent =
+  byId('judges-intro').textContent =
     `Agreement with human ground truth, with its ${data.rules.ci_level}% confidence interval. ` +
-    'Same rank: no clear difference. The dashed line is a judge that always says “compliant”.'
+    'The dashed line is a judge that always says “compliant”.'
 
-  const note = byId('ranking-borderline')
+  // The words of the note come from the data; those on the later run link to its page
+  const { order, tested_later: later, released_after_corpus: released } = data.notes
+  const [, sign, run, rest] = later.match(/^(† )([^,]+)(.*)$/)
+  byId('notes').append(`${order} ${sign}`, el('a', { href: data.tested_later.page }, run), `${rest} ${released}`)
+
+  const note = byId('borderline-note')
   note.textContent = '“Borderline”: better than the dashed line, but at the edge of statistical significance ' +
     `once the ${data.rules.judges_compared} judges of this page are counted.`
-  note.hidden = !allJudges(data).some((j) => j.borderline)
+  note.hidden = !data.judges.some((j) => j.borderline)
 
   // Only "unusable": the cause is not the same for every judge
   const unusable = data.judges.filter((j) => j.unusable_answers)
   if (unusable.length) {
     const counts = unusable.map((j) => `${j.name}: ${j.unusable_answers} of its ${j.answers} answers`)
-    byId('ranking-unusable').textContent = `${counts.join('; ')}. They are unusable and left out of the agreement.`
-    byId('ranking-unusable').hidden = false
+    byId('unusable-note').textContent = `${counts.join('; ')}. They are unusable and left out of the agreement.`
+    byId('unusable-note').hidden = false
   }
-}
-
-/** The judges tested later: same measure, no rank. */
-function drawLater(data) {
-  const { month, page, judges } = data.tested_later
-  const base = data.baseline.agreement
-  byId('later-title').textContent = `Tested in ${monthName(month)}`
-  byId('later-intro').textContent =
-    'Not ranked, in alphabetical order. The judges above were tuned on these same test cases before their final run; ' +
-    'these were not. The two groups should not be compared.'
-  for (const j of judges) {
-    const name = judgeHeader(j)
-    name.append(el('small', {}, j.better_than_baseline
-      ? 'Better than always “compliant”' : 'Not clearly better than always “compliant”'))
-    byId('later').tBodies[0].append(el('tr', { className: j.better_than_baseline ? 'better' : '' },
-      name, el('td', {}, score(j.agreement, base, j.ci95))))
-  }
-
-  const notes = []
-  if (allJudges(data).some((j) => j.released_after_corpus)) {
-    notes.push(['“Released after the corpus”: this model came out after the test cases were published ' +
-      `(${monthName(data.corpus.published)}). It may have seen them during training, so its score may be too high.`])
-  }
-  for (const j of judges.filter((x) => x.unusable_answers)) {
-    notes.push([`${j.name}: ${j.unusable_answers} of its ${j.answers} answers were not valid JSON. ` +
-      'They are unusable and left out of its agreement.'])
-  }
-  notes.push([el('a', { href: page }, 'Results, limits and incidents of this run')])
-  byId('later-notes').append(...notes.map((n) => el('li', {}, ...n)))
 }
 
 function drawUsableSummary(data) {
   const ok = (j, id) => j.criteria[id].verdict !== 'not_usable'
   const ids = data.criteria.map((c) => c.id)
-  const judges = allJudges(data)
+  const { judges } = data
   const some = judges.filter((j) => ids.some((id) => ok(j, id)))
   const none = ids.filter((id) => !judges.some((j) => ok(j, id)))
   let text = `${some.length} of ${plural(judges.length, 'judge is', 'judges are')} usable on at least one criterion.`
@@ -177,33 +154,25 @@ function drawCriteria(data) {
     table.tHead.rows[0].append(el('th', { scope: 'col' },
       el('span', { className: 'long' }, long), hide(el('span', { className: 'short' }, short))))
   }
-  const groups = [
-    ['Ranked judges', '', data.judges],
-    [`Tested in ${monthName(data.tested_later.month)}`, ' (not ranked)', data.tested_later.judges],
-  ]
-  for (const [title, detail, judges] of groups) {
-    const body = el('tbody', {}, el('tr', { className: 'group' },
-      el('th', { scope: 'rowgroup', colSpan: data.criteria.length + 1 }, title, el('small', {}, detail))))
-    for (const j of judges) {
-      body.append(el('tr', {}, el('th', { scope: 'row' }, ...judgeName(j.name)), ...data.criteria.map((c) => {
-        const { verdict, agreement } = j.criteria[c.id]
-        return el('td', {}, el('div', { className: 'cell' },
-          hide(el('span', { className: `mark ${verdict}` })),
-          el('span', { className: 'word' }, VERDICTS[verdict]), ' ',
-          el('span', { className: 'pct' }, ...compactPercent(agreement))))
-      })))
-    }
-    table.append(body)
+  const body = table.tBodies[0]
+  for (const j of data.judges) {
+    body.append(el('tr', {}, judgeHeader(data, j), ...data.criteria.map((c) => {
+      const { verdict, agreement } = j.criteria[c.id]
+      return el('td', {}, el('div', { className: 'cell' },
+        hide(el('span', { className: `mark ${verdict}` })),
+        el('span', { className: 'word' }, VERDICTS[verdict]), ' ',
+        el('span', { className: 'pct' }, ...compactPercent(agreement))))
+    })))
   }
-  table.append(el('tbody', {}, el('tr', { className: 'reference' },
+  body.append(el('tr', { className: 'reference' },
     el('th', { scope: 'row' }, 'To beat: best constant answer'),
-    ...data.criteria.map((c) => el('td', {}, ...compactPercent(c.best_constant))))))
+    ...data.criteria.map((c) => el('td', {}, ...compactPercent(c.best_constant)))))
 
   const counts = data.criteria.map((c) => c.cases)
   const [low, high] = [Math.min(...counts), Math.max(...counts)]
   const range = low === high ? low : `${low} to ${high}`
   byId('criteria-intro').textContent =
-    `Agreement with human ground truth on each criterion, over ${range} cases each.`
+    `Agreement with human ground truth on each criterion, over ${range} cases each. † and *: see the note above.`
   byId('rule-usable').textContent =
     `clearly better than always giving the same answer, and at least ${(100 * data.rules.agreement_floor).toFixed(0)}% agreement.`
 }
@@ -229,8 +198,7 @@ async function main() {
     const response = await fetch('data/leaderboard.json')
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const data = await response.json()
-    drawRanking(data)
-    drawLater(data)
+    drawJudges(data)
     drawUsableSummary(data)
     drawCriteria(data)
     drawLimits(data)

@@ -16,7 +16,7 @@ Static page of the [GovLLM](https://github.com/JehanneDussert/govllm) leaderboar
 
 **This folder is generated and maintained in the GovLLM repository (`space/`).** Do not edit it on Hugging Face.
 
-All the figures come from `data/leaderboard.json`, written by `scripts/build_leaderboard.py` from the results of the repository. The judges tested in December 2026 are shown apart, without a rank: they were not prepared like the others. To add a judge, follow the steps at the top of that script, then run it again.
+All the figures come from `data/leaderboard.json`, written by `scripts/build_leaderboard.py` from the results of the repository. The judges are in one list sorted by agreement, which is not a ranking. `†` marks those tested in December 2026, which were not tuned on the cases like the others. To add a judge, follow the steps at the top of that script, then run it again.
 
 To see the page locally, from the root of the repository:
 

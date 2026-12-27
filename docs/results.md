@@ -27,7 +27,7 @@ Each case is evaluated across three question orderings (original, reversed, perm
 
 "—": not usable. Borderline: Holm-adjusted p below 0.05, Bonferroni-adjusted CI touching or crossing 0. The verdict does not rule out a judge that gives a fixed answer per sub-question; see the library's [CHANGELOG](../back/govllm-core/CHANGELOG.md). The platform does not apply these verdicts yet: by default its aggregates keep every judge, unless `aggregate_judges` is set.
 
-Three more judges, tested in December 2026, have [their own results page](ground_truth/candidates_2026-12.md) and appear, without a rank, on the [leaderboard](https://jehannedussert-llm-judge-leaderboard.static.hf.space).
+Three more judges, tested in December 2026, have [their own results page](ground_truth/candidates_2026-12.md) and appear, marked `†`, on the [leaderboard](https://jehannedussert-llm-judge-leaderboard.static.hf.space).
 
 **Unusable judge answers are data, not gaps.** Every judge call is stored, including those whose output cannot be turned into a complete true/false vector, with an explicit status (`call_error`, `json_error`, `empty`, `parse_error`) and the raw response. One parsing rule applies to every judge model (accepted shapes: the documented `{"answers": {...}}` object, a positional list, `q1..qN` keys at the top level, and the prompt label echoed back, e.g. `"true (compliant)"`). Agreement is computed on usable answers; `scripts/groundtruth_stats.py` also reports the usable-answer rate per judge and ordering, and the agreement when every unusable answer counts as a full disagreement.
 
