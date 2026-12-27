@@ -151,3 +151,10 @@ def test_no_request_to_another_site():
     csp = re.search(r'Content-Security-Policy" content="([^"]+)"',
                     (SPACE / "index.html").read_text(encoding="utf-8"))
     assert csp and "default-src 'none'" in csp[1] and "http" not in csp[1]
+
+
+def test_referrer_is_sent_to_the_page_own_files():
+    # A private Space checks the referrer of each file: with "no-referrer", the style and the figures get a 401.
+    html = (SPACE / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'<meta name="referrer" content="([^"]+)"', html) == ["same-origin"]
+    assert not any("no-referrer" in (SPACE / name).read_text(encoding="utf-8").replace(" ", "") for name in PAGE)
