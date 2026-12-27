@@ -81,6 +81,30 @@ make pull-models
 | Grafana | http://localhost:3001 |
 | Prometheus | http://localhost:9090 |
 
+### Opening a service to the network
+
+Every port is published on `127.0.0.1`: the stack answers on your machine only. This is deliberate, because most services have no authentication (Redis, Ollama, Prometheus, the three GovLLM APIs, the frontend).
+
+To open one, name it in a file of your own, for example `infra/docker-compose.network.yml`, and leave the others closed:
+
+```yaml
+services:
+  grafana:
+    ports: !override
+      - "192.168.1.10:3001:3000"   # this machine's address on the network
+```
+
+```bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml -f infra/docker-compose.dev.yml \
+  -f infra/docker-compose.network.yml up -d --no-deps grafana
+```
+
+- **Do not open Redis, PostgreSQL, Ollama or the dev frontend** (Vite's development server is not meant to be exposed). For the platform itself, use `make prod` behind a reverse proxy that handles authentication and HTTPS.
+- **The frontend alone is not enough:** the browser calls the three APIs directly. Their addresses are in `VITE_*_URL`, and `ALLOWED_ORIGINS` must list the frontend's address.
+- **Change `LITELLM_API_KEY` first** if you open LiteLLM: `sk-dummy` is a public example.
+- **With a key of your own**, `scripts/run_fewshot_groundtruth.py` needs it too: set `GOVLLM_LITELLM_KEY` (its default is `sk-dummy`).
+- **Windows:** `localhost` tries IPv6 first, which costs a Python script about 2 seconds per connection. Use `127.0.0.1` in scripts.
+
 ## Architecture
 
 ```
