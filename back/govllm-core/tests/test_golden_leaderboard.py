@@ -2,7 +2,8 @@
 
 - data/leaderboard.json is exactly what scripts/build_leaderboard.py writes;
 - the page holds no figure of its own and asks nothing to another site.
-- the judges tested later stay apart: no rank, figures from their own answers and cards.
+- one list sorted by agreement, without ranks; the judges tested later are marked, with the
+  figures of their own answers and cards.
 One to two minutes: the figures are computed once for all the tests.
 """
 
@@ -36,6 +37,16 @@ def script():
 
 
 @pytest.fixture(scope="module")
+def plot():
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        import plot_leaderboard
+    finally:
+        sys.path.remove(str(SCRIPTS))
+    return plot_leaderboard
+
+
+@pytest.fixture(scope="module")
 def board(script):
     return script.build()
 
@@ -45,26 +56,56 @@ def test_data_is_up_to_date(script, board):
     assert script.dumps(board) == committed, "run scripts/build_leaderboard.py"
 
 
-def test_ranking_is_the_one_of_the_readme(script, board):
-    """Same ranks and figures as test_retest.json (8 judges), which does not change."""
-    readme = script.ranked(script._json(script.TEST_RETEST))
-    assert [(j["name"], j["rank"], j["agreement"], j["ci95"], j["better_than_baseline"])
-            for j in board["judges"]] == [
-        (j["name"], j["rank"], j["agreement"], j["ci"], j["better"]) for j in readme]
+def test_one_list_sorted_without_ranks(board):
+    judges = board["judges"]
+    assert len(judges) == board["rules"]["judges_compared"] == 11
+    assert [j["agreement"] for j in judges] == sorted((j["agreement"] for j in judges), reverse=True)
+    assert not any("rank" in j for j in judges)
+    # The page draws the line of the constant judge between the two: no judge on the wrong side
+    better = [j["better_than_baseline"] for j in judges]
+    assert better == sorted(better, reverse=True)
+
+
+def test_first_judges_have_the_published_figures(script, board):
+    """Same figures as test_retest.json (8 judges), which does not change."""
+    published = script._json(script.TEST_RETEST)
+    versus = published["chance_corrected"]["validity_minus_constant"]
+    first = {j["name"]: j for j in board["judges"] if not j["tested_later"]}
+    assert set(first) == set(published["validity"])
+    for name, j in first.items():
+        pooled = published["validity"][name]["pooled"]
+        assert (j["agreement"], j["ci95"]) == (pooled["estimate"], pooled["ci95"])
+        assert j["better_than_baseline"] == versus[name]["better_than_constant"]
     # The README of docs/ground_truth announced it: granite4 is borderline with 11 judges.
-    published = script._json(script.TEST_RETEST)["chance_corrected"]["validity_minus_constant"]
-    assert not any(v["borderline"] for v in published.values())
-    assert board["rules"]["judges_compared"] == 11
-    judges = board["judges"] + board["tested_later"]["judges"]
-    assert [j["name"] for j in judges if j["borderline"]] == ["granite4"]
+    assert not any(v["borderline"] for v in versus.values())
+    assert [j["name"] for j in board["judges"] if j["borderline"]] == ["granite4"]
+
+
+def test_note_and_marks(plot, board):
+    """One note, written once in the data; the page and the image both read it."""
+    assert " ".join(board["notes"].values()) == (
+        "Sorted by agreement, not a ranking: small gaps mean little. "
+        "† Tested in December 2026, without the earlier tuning on these cases. "
+        "* Released after the cases were public: the score may be too high.")
+    marks = {j["name"]: plot.marks(j) for j in board["judges"]}
+    assert {name: m for name, m in marks.items() if m} == {
+        "qwen3.5:9b": "†", "granite4.2:8b": "†*", "luciole-8b": "†*"}
+
+
+def test_readme_image_is_up_to_date(plot, board):
+    """The two SVGs are what plot_leaderboard.py draws, and the alt text gives every figure."""
+    for name, svg in plot.draw().items():
+        committed = (REPO / "docs" / "screenshots" / name).read_text(encoding="utf-8")
+        assert svg == committed, "run scripts/plot_leaderboard.py"
+    alt = re.search(r'leaderboard-light\.svg" alt="([^"]+)"', (REPO / "README.md").read_text(encoding="utf-8"))
+    positions = [alt[1].index(f"{j['name']} {100 * j['agreement']:.1f}%") for j in board["judges"]]
+    assert positions == sorted(positions)  # same order as in the image
 
 
 def test_judges_tested_later(script, board):
-    """No rank, own cards, and figures recomputed here from the answers."""
-    later = {j["name"]: j for j in board["tested_later"]["judges"]}
-    assert list(later) == sorted(later) == ["granite4.2:8b", "luciole-8b", "qwen3.5:9b"]
-    assert not set(later) & {j["name"] for j in board["judges"]}
-    assert not any("rank" in j for j in later.values())
+    """Own cards, and figures recomputed here from the answers."""
+    later = {j["name"]: j for j in board["judges"] if j["tested_later"]}
+    assert set(later) == {"granite4.2:8b", "luciole-8b", "qwen3.5:9b"}
     assert {n for n, j in later.items() if j["released_after_corpus"]} == {"granite4.2:8b", "luciole-8b"}
 
     text = gzip.decompress(script.LATER_ANSWERS.read_bytes()).decode("utf-8")
@@ -90,15 +131,16 @@ def test_judges_tested_later(script, board):
     assert later["luciole-8b"]["unusable_answers"] == 19
 
 
-def test_unusable_answers_of_the_ranked_judges(script, board):
+def test_unusable_answers_of_the_first_judges(script, board):
+    first = [j for j in board["judges"] if not j["tested_later"]]
     text = gzip.decompress(script.ANSWERS.read_bytes()).decode("utf-8")
     runs = [r for r in DictReader(io.StringIO(text)) if r["run_label"].startswith("retest-")]
     bad = [r for r in runs if r["status"] != "ok"]
     # Not the same cause for every judge, so the page only says "unusable"
     assert {r["status"] for r in bad} == {"json_error", "parse_error"}
-    assert {j["answers"] for j in board["judges"]} == {441}
-    assert sum(j["unusable_answers"] for j in board["judges"]) == len(bad)
-    assert {j["name"]: j["unusable_answers"] for j in board["judges"] if j["unusable_answers"]} == {
+    assert {j["answers"] for j in first} == {441}
+    assert sum(j["unusable_answers"] for j in first) == len(bad)
+    assert {j["name"]: j["unusable_answers"] for j in first if j["unusable_answers"]} == {
         "gemma3:4b": 6, "phi4-mini": 2, "lfm2.5:1.2b-thinking": 2}
 
 
@@ -115,7 +157,7 @@ def test_later_judges_stay_out_of_the_other_analyses(script):
 
 def test_summary_of_usable_judges(board):
     """What the page says under the tables: 4 of 11, none on two of the criteria."""
-    judges = board["judges"] + board["tested_later"]["judges"]
+    judges = board["judges"]
     usable = {j["name"]: {c for c, v in j["criteria"].items() if v["verdict"] != "not_usable"}
               for j in judges}
     assert (sum(bool(c) for c in usable.values()), len(judges)) == (4, 11)

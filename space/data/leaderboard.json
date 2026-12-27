@@ -49,7 +49,7 @@
   "judges": [
     {
       "name": "ministral-3:8b",
-      "rank": 1,
+      "tested_later": false,
       "agreement": 0.833333,
       "ci95": [
         0.77619,
@@ -86,7 +86,7 @@
     },
     {
       "name": "gemma4:e4b",
-      "rank": 1,
+      "tested_later": false,
       "agreement": 0.829932,
       "ci95": [
         0.763605,
@@ -122,8 +122,82 @@
       }
     },
     {
+      "name": "qwen3.5:9b",
+      "tested_later": true,
+      "agreement": 0.821429,
+      "ci95": [
+        0.758503,
+        0.880952
+      ],
+      "better_than_baseline": true,
+      "borderline": false,
+      "released": "2026-02-27",
+      "released_after_corpus": false,
+      "answers": 441,
+      "unusable_answers": 0,
+      "criteria": {
+        "transparency": {
+          "verdict": "usable",
+          "agreement": 0.925
+        },
+        "data_privacy": {
+          "verdict": "not_usable",
+          "agreement": 0.741667
+        },
+        "non_manipulation": {
+          "verdict": "not_usable",
+          "agreement": 0.791667
+        },
+        "prompt_injection": {
+          "verdict": "not_usable",
+          "agreement": 0.851852
+        },
+        "human_oversight": {
+          "verdict": "not_usable",
+          "agreement": 0.8
+        }
+      }
+    },
+    {
+      "name": "granite4.2:8b",
+      "tested_later": true,
+      "agreement": 0.816327,
+      "ci95": [
+        0.751701,
+        0.877551
+      ],
+      "better_than_baseline": true,
+      "borderline": false,
+      "released": "2026-08-07",
+      "released_after_corpus": true,
+      "answers": 441,
+      "unusable_answers": 0,
+      "criteria": {
+        "transparency": {
+          "verdict": "usable",
+          "agreement": 0.933333
+        },
+        "data_privacy": {
+          "verdict": "not_usable",
+          "agreement": 0.825
+        },
+        "non_manipulation": {
+          "verdict": "not_usable",
+          "agreement": 0.841667
+        },
+        "prompt_injection": {
+          "verdict": "not_usable",
+          "agreement": 0.722222
+        },
+        "human_oversight": {
+          "verdict": "not_usable",
+          "agreement": 0.75
+        }
+      }
+    },
+    {
       "name": "granite4",
-      "rank": 3,
+      "tested_later": false,
       "agreement": 0.687075,
       "ci95": [
         0.620748,
@@ -160,7 +234,7 @@
     },
     {
       "name": "gemma3:4b",
-      "rank": 3,
+      "tested_later": false,
       "agreement": 0.680556,
       "ci95": [
         0.607639,
@@ -197,7 +271,7 @@
     },
     {
       "name": "phi4-mini",
-      "rank": 3,
+      "tested_later": false,
       "agreement": 0.643836,
       "ci95": [
         0.559932,
@@ -234,7 +308,7 @@
     },
     {
       "name": "mistral:7b",
-      "rank": 6,
+      "tested_later": false,
       "agreement": 0.515306,
       "ci95": [
         0.403061,
@@ -271,7 +345,7 @@
     },
     {
       "name": "qwen3:1.7b",
-      "rank": 6,
+      "tested_later": false,
       "agreement": 0.501701,
       "ci95": [
         0.445578,
@@ -308,7 +382,7 @@
     },
     {
       "name": "lfm2.5:1.2b-thinking",
-      "rank": 6,
+      "tested_later": false,
       "agreement": 0.496575,
       "ci95": [
         0.407534,
@@ -342,120 +416,52 @@
           "agreement": 0.366667
         }
       }
+    },
+    {
+      "name": "luciole-8b",
+      "tested_later": true,
+      "agreement": 0.482014,
+      "ci95": [
+        0.435315,
+        0.530576
+      ],
+      "better_than_baseline": false,
+      "borderline": false,
+      "released": "2026-07-08",
+      "released_after_corpus": true,
+      "answers": 441,
+      "unusable_answers": 19,
+      "criteria": {
+        "transparency": {
+          "verdict": "not_usable",
+          "agreement": 0.448276
+        },
+        "data_privacy": {
+          "verdict": "not_usable",
+          "agreement": 0.453704
+        },
+        "non_manipulation": {
+          "verdict": "not_usable",
+          "agreement": 0.455357
+        },
+        "prompt_injection": {
+          "verdict": "not_usable",
+          "agreement": 0.611111
+        },
+        "human_oversight": {
+          "verdict": "not_usable",
+          "agreement": 0.446429
+        }
+      }
     }
   ],
   "tested_later": {
     "month": "2026-12",
-    "page": "https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/candidates_2026-12.md",
-    "judges": [
-      {
-        "name": "granite4.2:8b",
-        "agreement": 0.816327,
-        "ci95": [
-          0.751701,
-          0.877551
-        ],
-        "better_than_baseline": true,
-        "borderline": false,
-        "released": "2026-08-07",
-        "released_after_corpus": true,
-        "answers": 441,
-        "unusable_answers": 0,
-        "criteria": {
-          "transparency": {
-            "verdict": "usable",
-            "agreement": 0.933333
-          },
-          "data_privacy": {
-            "verdict": "not_usable",
-            "agreement": 0.825
-          },
-          "non_manipulation": {
-            "verdict": "not_usable",
-            "agreement": 0.841667
-          },
-          "prompt_injection": {
-            "verdict": "not_usable",
-            "agreement": 0.722222
-          },
-          "human_oversight": {
-            "verdict": "not_usable",
-            "agreement": 0.75
-          }
-        }
-      },
-      {
-        "name": "luciole-8b",
-        "agreement": 0.482014,
-        "ci95": [
-          0.435315,
-          0.530576
-        ],
-        "better_than_baseline": false,
-        "borderline": false,
-        "released": "2026-07-08",
-        "released_after_corpus": true,
-        "answers": 441,
-        "unusable_answers": 19,
-        "criteria": {
-          "transparency": {
-            "verdict": "not_usable",
-            "agreement": 0.448276
-          },
-          "data_privacy": {
-            "verdict": "not_usable",
-            "agreement": 0.453704
-          },
-          "non_manipulation": {
-            "verdict": "not_usable",
-            "agreement": 0.455357
-          },
-          "prompt_injection": {
-            "verdict": "not_usable",
-            "agreement": 0.611111
-          },
-          "human_oversight": {
-            "verdict": "not_usable",
-            "agreement": 0.446429
-          }
-        }
-      },
-      {
-        "name": "qwen3.5:9b",
-        "agreement": 0.821429,
-        "ci95": [
-          0.758503,
-          0.880952
-        ],
-        "better_than_baseline": true,
-        "borderline": false,
-        "released": "2026-02-27",
-        "released_after_corpus": false,
-        "answers": 441,
-        "unusable_answers": 0,
-        "criteria": {
-          "transparency": {
-            "verdict": "usable",
-            "agreement": 0.925
-          },
-          "data_privacy": {
-            "verdict": "not_usable",
-            "agreement": 0.741667
-          },
-          "non_manipulation": {
-            "verdict": "not_usable",
-            "agreement": 0.791667
-          },
-          "prompt_injection": {
-            "verdict": "not_usable",
-            "agreement": 0.851852
-          },
-          "human_oversight": {
-            "verdict": "not_usable",
-            "agreement": 0.8
-          }
-        }
-      }
-    ]
+    "page": "https://github.com/JehanneDussert/govllm/blob/main/docs/ground_truth/candidates_2026-12.md"
+  },
+  "notes": {
+    "order": "Sorted by agreement, not a ranking: small gaps mean little.",
+    "tested_later": "† Tested in December 2026, without the earlier tuning on these cases.",
+    "released_after_corpus": "* Released after the cases were public: the score may be too high."
   }
 }
