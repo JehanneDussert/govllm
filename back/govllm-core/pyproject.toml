@@ -1,7 +1,7 @@
 [project]
 name = "govllm"
 dynamic = ["version"]
-description = "Measure whether a small LLM judge can be trusted on a governance criterion, before using it: validity against human ground truth, with an identity card per judge."
+description = "Measure whether an LLM judge can be trusted on a governance criterion, before using it: validity against human ground truth, with an identity card per judge."
 readme = "README.md"
 # Oldest CPython still receiving security fixes when 0.1.0 is prepared (December
 # 2026: 3.10 reached end of life in October 2026, PEP 619). Tested in CI on 3.11

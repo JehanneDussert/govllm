@@ -1,6 +1,6 @@
 """govllm: certify the judges, not compliance.
 
-Measures, criterion by criterion, whether a local LLM judge does better than a
+Measures, criterion by criterion, whether an LLM judge does better than a
 constant judge against human ground truth. Every criterion is an indicator, not
 proof of compliance.
 
