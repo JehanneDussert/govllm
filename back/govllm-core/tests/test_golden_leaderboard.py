@@ -59,6 +59,18 @@ def test_ranking_is_the_one_of_the_readme(script, board):
     assert [j["name"] for j in judges if j["borderline"]] == ["granite4"]
 
 
+def test_readme_image_is_up_to_date(script, board):
+    """The two SVGs are what plot_leaderboard.py draws, and the alt text gives every figure."""
+    import plot_leaderboard  # already loaded by build_leaderboard
+
+    for name, svg in plot_leaderboard.draw().items():
+        committed = (REPO / "docs" / "screenshots" / name).read_text(encoding="utf-8")
+        assert svg == committed, "run scripts/plot_leaderboard.py"
+    alt = re.search(r'leaderboard-light\.svg" alt="([^"]+)"', (REPO / "README.md").read_text(encoding="utf-8"))
+    for j in board["judges"] + board["tested_later"]["judges"]:
+        assert f"{j['name']} {100 * j['agreement']:.1f}%" in alt[1]
+
+
 def test_judges_tested_later(script, board):
     """No rank, own cards, and figures recomputed here from the answers."""
     later = {j["name"]: j for j in board["tested_later"]["judges"]}

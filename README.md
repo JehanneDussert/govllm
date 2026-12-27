@@ -12,7 +12,7 @@ We asked eight small local LLMs to spot regulatory violations in 49 annotated an
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/leaderboard-dark.svg">
-  <img src="docs/screenshots/leaderboard-light.svg" alt="LLM judge leaderboard, agreement with human ground truth. Rank 1: ministral-3:8b 83.3%, gemma4:e4b 83.0%. Rank 3: granite4 68.7%, gemma3:4b 68.1%, phi4-mini 64.4%. Rank 6: mistral:7b 51.5%, qwen3:1.7b 50.2%, lfm2.5:1.2b-thinking 49.7%, no better than a judge that always says compliant (51.5%).">
+  <img src="docs/screenshots/leaderboard-light.svg" alt="LLM judge leaderboard, agreement with human ground truth. Rank 1: ministral-3:8b 83.3%, gemma4:e4b 83.0%. Rank 3: granite4 68.7%, gemma3:4b 68.1%, phi4-mini 64.4%. Rank 6: mistral:7b 51.5%, qwen3:1.7b 50.2%, lfm2.5:1.2b-thinking 49.7%, no better than a judge that always says compliant (51.5%). Tested in December 2026, not ranked: granite4.2:8b 81.6%, luciole-8b 48.2%, qwen3.5:9b 82.1%. granite4.2:8b and luciole-8b were released after the cases were published, so their scores may be too high.">
 </picture>
 
 **Beating a judge that always says "compliant" does not make a judge usable.** Of these eight, only `ministral-3:8b` and `gemma4:e4b` are, on three criteria out of five: transparency, data privacy and non-manipulation (borderline).
