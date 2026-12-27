@@ -71,14 +71,15 @@ docker exec langfuse-db pg_dump -U langfuse -d langfuse --no-owner --no-privileg
 docker exec redis redis-cli --raw GET config:judge > "$STATE/config_judge.json"
 docker exec -i iso-redis redis-cli -x SET config:judge < "$STATE/config_judge.json" >/dev/null
 
-docker run -d --name iso-eval --network "$NET" --memory 1g -w /app \
+# The checkout is mounted as a whole: the service imports shared and the govllm library from it
+docker run -d --name iso-eval --network "$NET" --memory 1g -w /repo/back/evaluation \
   -e ARENA_DB_URL=postgresql://postgres@iso-pg:5432/govllm_iso -e REDIS_URL=redis://iso-redis:6379/0 \
   -e LITELLM_BASE_URL=http://iso-litellm:4000 -e LITELLM_API_KEY=sk-iso -e OLLAMA_BASE_URL=http://iso-ollama:11434 \
   -e LANGFUSE_HOST=http://iso-langfuse:3000 -e LANGFUSE_PUBLIC_KEY=iso -e LANGFUSE_SECRET_KEY=iso \
   -e "BENCHMARK_MODELS=$(docker inspect evaluation --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^BENCHMARK_MODELS=//p')" \
-  -e EVAL_INTERVAL_SECONDS=3600 -e 'ALLOWED_ORIGINS=["http://localhost"]' -e PYTHONPATH=/app \
-  -v "$(host "$ROOT/back/evaluation"):/app:ro" -v "$(host "$ROOT/back/shared/src/shared"):/app/shared:ro" \
-  -v infra_evaluation_venv:/app/.venv:ro \
+  -e EVAL_INTERVAL_SECONDS=3600 -e 'ALLOWED_ORIGINS=["http://localhost"]' -e PYTHONDONTWRITEBYTECODE=1 \
+  -e PYTHONPATH=/repo/back/evaluation:/repo/back/shared/src:/repo/back/govllm-core/src \
+  -v "$(host "$ROOT"):/repo:ro" \
   infra-evaluation /app/.venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8003 >/dev/null
 
 # Wait for the evaluation service and check what the stack really applies

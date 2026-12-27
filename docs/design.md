@@ -51,7 +51,7 @@ Request → Governance profile → LLM-as-a-judge scoring → Dynamic routing �
 
 Prompts, responses and scores stay on your infrastructure: with the default configuration, generation and evaluation run on local models through Ollama. Observable via Grafana and Prometheus.
 
-Internet access is needed to install: container images, packages and model files are downloaded from their public registries. After that, Ollama still asks ollama.com for a list of recommended models from time to time; this request is not part of any evaluation. The bundled Caddy configuration serves plain HTTP; if you give it a domain name, it contacts a certificate authority (Let's Encrypt by default) to obtain and renew the certificate.
+Internet access is needed to install: container images, packages and model files are downloaded from their public registries. After that, Ollama's cloud features are turned off (`OLLAMA_NO_CLOUD=1`), including its periodic request to ollama.com for a list of recommended models. Downloading another model still needs internet access. The bundled Caddy configuration serves plain HTTP; if you give it a domain name, it contacts a certificate authority (Let's Encrypt by default) to obtain and renew the certificate.
 
 ## Quickstart
 
