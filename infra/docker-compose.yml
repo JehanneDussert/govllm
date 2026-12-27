@@ -1,3 +1,5 @@
+# Ports are published on this machine only (127.0.0.1): most services have no authentication.
+# To open one on purpose: docs/design.md, "Opening a service to the network".
 services:
 
   # ── Infrastructure ────────────────────────────────────────────
@@ -6,7 +8,7 @@ services:
     image: redis:7-alpine
     container_name: redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -19,7 +21,7 @@ services:
     init: true
     container_name: ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
@@ -30,7 +32,7 @@ services:
     container_name: litellm
     depends_on: [ollama]
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     volumes:
       - ./litellm_config.yaml:/app/config.yaml
     command: ["--config", "/app/config.yaml", "--port", "4000"]
@@ -50,7 +52,7 @@ services:
     volumes:
       - langfuse_db_data:/var/lib/postgresql/data
     ports:
-    - "5432:5432"
+    - "127.0.0.1:5432:5432"
     restart: unless-stopped
 
   langfuse-server:
@@ -58,7 +60,7 @@ services:
     container_name: langfuse
     depends_on: [langfuse-db]
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       DATABASE_URL: postgresql://${LANGFUSE_DB_USER}:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/langfuse
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
@@ -72,7 +74,7 @@ services:
     image: prom/prometheus:latest
     container_name: prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
@@ -83,7 +85,7 @@ services:
     container_name: grafana
     depends_on: [prometheus]
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
@@ -109,7 +111,7 @@ services:
     container_name: llm-gateway
     depends_on: [litellm, redis]
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       LITELLM_API_KEY: ${LITELLM_API_KEY}
       LITELLM_BASE_URL: ${LITELLM_BASE_URL}
@@ -126,7 +128,7 @@ services:
     container_name: observability
     depends_on: [prometheus, langfuse-server, grafana]
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     environment:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
@@ -145,7 +147,7 @@ services:
     container_name: evaluation
     depends_on: [redis, langfuse-server]
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     environment:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
@@ -169,7 +171,7 @@ services:
       dockerfile: Dockerfile
     container_name: front
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on: [llm-gateway, observability, evaluation]
     restart: unless-stopped
 
@@ -180,8 +182,8 @@ services:
     container_name: caddy
     depends_on: [llm-gateway, observability, evaluation]
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     volumes:
       - type: bind
         source: ./caddy/Caddyfile

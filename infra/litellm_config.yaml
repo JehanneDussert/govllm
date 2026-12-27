@@ -73,4 +73,4 @@ litellm_settings:
   failure_callback: ["prometheus"]
 
 general_settings:
-  master_key: os.environ/LITELLM_API_KEY
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     container_name: front
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on: [llm-gateway, observability, evaluation]
     restart: unless-stopped
 
