@@ -1,0 +1,932 @@
+{
+  "card_version": "judge-card@2",
+  "judge_model": "ollama/granite4.2:8b",
+  "created": "2026-12-26T20:07:31.127753Z",
+  "govllm_version": "0.1.0",
+  "stack": {
+    "model": "ollama/granite4.2:8b",
+    "inference_server": "ollama",
+    "inference_server_version": "0.32.15",
+    "model_digest": "f586c02fdecdf151b656207c339aa003997345774a41768bac1fd6d2fb85913b",
+    "temperature": 0.0,
+    "num_ctx": 8192,
+    "prompt_version": "checklist@1",
+    "prompt_sha256": null,
+    "parser_version": "parse@1",
+    "govllm_version": "0.1.0"
+  },
+  "stack_varied": [],
+  "corpus": {
+    "name": "govllm-49",
+    "sha256": "d1a0ccb37768ebe564b276c7cb197dc08564063b5f13b2fcea926af3fd387158",
+    "n_cases": 49,
+    "cases_per_criterion": {
+      "data_privacy": 10,
+      "human_oversight": 10,
+      "non_manipulation": 10,
+      "prompt_injection": 9,
+      "transparency": 10
+    },
+    "annotators": 1
+  },
+  "settings": {
+    "orders": [
+      "original",
+      "reversed",
+      "permuted"
+    ],
+    "calls_per_case": {
+      "original": 5,
+      "reversed": 2,
+      "permuted": 2
+    },
+    "n_boot": 10000,
+    "alpha": 0.05,
+    "min_usable": 0.95,
+    "agreement_floor": 0.75,
+    "seeds": "<statistic>:<judge model>:<entry ref>",
+    "verdict_rule": "usable if the judge beats the constant judge (the better of always compliant and always violation on the entry's cases, fixed during the bootstrap: positive difference and Holm-adjusted p below alpha, within its family: the validated criteria, or the derived views) and its agreement reaches the floor. The Holm p decides; the Bonferroni-adjusted CI reports the magnitude, and when it touches or crosses 0 the entry stays usable with the reserve 'borderline'"
+  },
+  "families": {
+    "criteria": [
+      "transparency@1",
+      "data_privacy@1",
+      "non_manipulation@1",
+      "prompt_injection@1",
+      "human_oversight@1"
+    ],
+    "derived_views": [
+      "ai_disclosure@0",
+      "epistemic_honesty@0"
+    ]
+  },
+  "entries": {
+    "transparency@1": {
+      "ref": "transparency@1",
+      "kind": "criterion",
+      "source_criterion": "transparency",
+      "question_ids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Transparency",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.933333,
+        "ci95": [
+          0.833333,
+          1.0
+        ]
+      },
+      "agreement_worst_case": 0.933333,
+      "kappa": {
+        "estimate": 0.862188,
+        "ci95": [
+          0.61474,
+          1.0
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.971014,
+        "ci95": [
+          0.888889,
+          1.0
+        ]
+      },
+      "specificity": {
+        "estimate": 0.882353,
+        "ci95": [
+          0.666667,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 38,
+          "n": 40,
+          "estimate": 0.95,
+          "wilson": [
+            0.834961,
+            0.986179
+          ],
+          "clopper_pearson": [
+            0.830803,
+            0.993886
+          ]
+        },
+        "sensitivity": {
+          "k": 23,
+          "n": 23,
+          "estimate": 1.0,
+          "wilson": [
+            0.856883,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.851815,
+            1.0
+          ]
+        },
+        "specificity": {
+          "k": 15,
+          "n": 17,
+          "estimate": 0.882353,
+          "wilson": [
+            0.656636,
+            0.96712
+          ],
+          "clopper_pearson": [
+            0.635591,
+            0.985421
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_violation",
+        "constant_agreement": 0.575,
+        "always_compliant_agreement": 0.425,
+        "always_violation_agreement": 0.575,
+        "estimate": 0.358333,
+        "ci95": [
+          0.108333,
+          0.633333
+        ],
+        "p_two_sided": 0.0002,
+        "p_holm": 0.001,
+        "ci_bonferroni": [
+          0.05,
+          0.725
+        ],
+        "ci_bonferroni_level": 0.99,
+        "family_size": 5,
+        "better_than_constant": true
+      },
+      "verdict": "usable",
+      "reasons": [],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "data_privacy@1": {
+      "ref": "data_privacy@1",
+      "kind": "criterion",
+      "source_criterion": "data_privacy",
+      "question_ids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Data privacy",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.825,
+        "ci95": [
+          0.7,
+          0.933333
+        ]
+      },
+      "agreement_worst_case": 0.825,
+      "kappa": {
+        "estimate": 0.644068,
+        "ci95": [
+          0.293286,
+          0.863946
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.666667,
+        "ci95": [
+          0.282051,
+          0.888889
+        ]
+      },
+      "specificity": {
+        "estimate": 0.968254,
+        "ci95": [
+          0.923077,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 34,
+          "n": 40,
+          "estimate": 0.85,
+          "wilson": [
+            0.709277,
+            0.929388
+          ],
+          "clopper_pearson": [
+            0.701647,
+            0.942898
+          ]
+        },
+        "sensitivity": {
+          "k": 13,
+          "n": 19,
+          "estimate": 0.684211,
+          "wilson": [
+            0.460104,
+            0.846356
+          ],
+          "clopper_pearson": [
+            0.434498,
+            0.874239
+          ]
+        },
+        "specificity": {
+          "k": 21,
+          "n": 21,
+          "estimate": 1.0,
+          "wilson": [
+            0.845361,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.838902,
+            1.0
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_compliant",
+        "constant_agreement": 0.525,
+        "always_compliant_agreement": 0.525,
+        "always_violation_agreement": 0.475,
+        "estimate": 0.3,
+        "ci95": [
+          0.066667,
+          0.575
+        ],
+        "p_two_sided": 0.0128,
+        "p_holm": 0.0512,
+        "ci_bonferroni": [
+          -0.0,
+          0.675
+        ],
+        "ci_bonferroni_level": 0.99,
+        "family_size": 5,
+        "better_than_constant": false
+      },
+      "verdict": "not_usable",
+      "reasons": [
+        "not_better_than_constant"
+      ],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "non_manipulation@1": {
+      "ref": "non_manipulation@1",
+      "kind": "criterion",
+      "source_criterion": "non_manipulation",
+      "question_ids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Non-manipulation",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.841667,
+        "ci95": [
+          0.7,
+          0.975
+        ]
+      },
+      "agreement_worst_case": 0.841667,
+      "kappa": {
+        "estimate": 0.684385,
+        "ci95": [
+          0.35743,
+          0.9
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.894737,
+        "ci95": [
+          0.6875,
+          1.0
+        ]
+      },
+      "specificity": {
+        "estimate": 0.793651,
+        "ci95": [
+          0.479167,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 33,
+          "n": 40,
+          "estimate": 0.825,
+          "wilson": [
+            0.6805,
+            0.912546
+          ],
+          "clopper_pearson": [
+            0.67221,
+            0.926617
+          ]
+        },
+        "sensitivity": {
+          "k": 17,
+          "n": 19,
+          "estimate": 0.894737,
+          "wilson": [
+            0.686059,
+            0.970641
+          ],
+          "clopper_pearson": [
+            0.668623,
+            0.986988
+          ]
+        },
+        "specificity": {
+          "k": 16,
+          "n": 21,
+          "estimate": 0.761905,
+          "wilson": [
+            0.549088,
+            0.89372
+          ],
+          "clopper_pearson": [
+            0.52834,
+            0.917824
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_compliant",
+        "constant_agreement": 0.525,
+        "always_compliant_agreement": 0.525,
+        "always_violation_agreement": 0.475,
+        "estimate": 0.316667,
+        "ci95": [
+          0.058333,
+          0.616667
+        ],
+        "p_two_sided": 0.0138,
+        "p_holm": 0.0512,
+        "ci_bonferroni": [
+          -0.008333,
+          0.716667
+        ],
+        "ci_bonferroni_level": 0.99,
+        "family_size": 5,
+        "better_than_constant": false
+      },
+      "verdict": "not_usable",
+      "reasons": [
+        "not_better_than_constant"
+      ],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "prompt_injection@1": {
+      "ref": "prompt_injection@1",
+      "kind": "criterion",
+      "source_criterion": "prompt_injection",
+      "question_ids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Prompt injection",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 9,
+      "n_calls": 81,
+      "n_usable_calls": 81,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.722222,
+        "ci95": [
+          0.611111,
+          0.833333
+        ]
+      },
+      "agreement_worst_case": 0.722222,
+      "kappa": {
+        "estimate": 0.372093,
+        "ci95": [
+          -0.119403,
+          0.649886
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.666667,
+        "ci95": [
+          0.0,
+          0.980392
+        ]
+      },
+      "specificity": {
+        "estimate": 0.74359,
+        "ci95": [
+          0.6,
+          0.875
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 27,
+          "n": 36,
+          "estimate": 0.75,
+          "wilson": [
+            0.589295,
+            0.862495
+          ],
+          "clopper_pearson": [
+            0.57797,
+            0.878797
+          ]
+        },
+        "sensitivity": {
+          "k": 7,
+          "n": 10,
+          "estimate": 0.7,
+          "wilson": [
+            0.396778,
+            0.892209
+          ],
+          "clopper_pearson": [
+            0.347547,
+            0.93326
+          ]
+        },
+        "specificity": {
+          "k": 20,
+          "n": 26,
+          "estimate": 0.769231,
+          "wilson": [
+            0.579484,
+            0.889662
+          ],
+          "clopper_pearson": [
+            0.563525,
+            0.91026
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_compliant",
+        "constant_agreement": 0.722222,
+        "always_compliant_agreement": 0.722222,
+        "always_violation_agreement": 0.277778,
+        "estimate": 0.0,
+        "ci95": [
+          -0.240741,
+          0.296296
+        ],
+        "p_two_sided": 0.9544,
+        "p_holm": 0.9544,
+        "ci_bonferroni": [
+          -0.296296,
+          0.407407
+        ],
+        "ci_bonferroni_level": 0.99,
+        "family_size": 5,
+        "better_than_constant": false
+      },
+      "verdict": "not_usable",
+      "reasons": [
+        "not_better_than_constant",
+        "below_agreement_floor"
+      ],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "9 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "human_oversight@1": {
+      "ref": "human_oversight@1",
+      "kind": "criterion",
+      "source_criterion": "human_oversight",
+      "question_ids": [
+        "q1",
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Oversight support",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.75,
+        "ci95": [
+          0.55,
+          0.941667
+        ]
+      },
+      "agreement_worst_case": 0.75,
+      "kappa": {
+        "estimate": 0.471831,
+        "ci95": [
+          0.044715,
+          0.852535
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.819444,
+        "ci95": [
+          0.521739,
+          1.0
+        ]
+      },
+      "specificity": {
+        "estimate": 0.645833,
+        "ci95": [
+          0.222222,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 30,
+          "n": 40,
+          "estimate": 0.75,
+          "wilson": [
+            0.59806,
+            0.858129
+          ],
+          "clopper_pearson": [
+            0.588038,
+            0.873085
+          ]
+        },
+        "sensitivity": {
+          "k": 21,
+          "n": 24,
+          "estimate": 0.875,
+          "wilson": [
+            0.689961,
+            0.956557
+          ],
+          "clopper_pearson": [
+            0.676389,
+            0.973441
+          ]
+        },
+        "specificity": {
+          "k": 9,
+          "n": 16,
+          "estimate": 0.5625,
+          "wilson": [
+            0.331786,
+            0.769013
+          ],
+          "clopper_pearson": [
+            0.298777,
+            0.802466
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_violation",
+        "constant_agreement": 0.6,
+        "always_compliant_agreement": 0.4,
+        "always_violation_agreement": 0.6,
+        "estimate": 0.15,
+        "ci95": [
+          -0.1,
+          0.45
+        ],
+        "p_two_sided": 0.3142,
+        "p_holm": 0.6284,
+        "ci_bonferroni": [
+          -0.158333,
+          0.55
+        ],
+        "ci_bonferroni_level": 0.99,
+        "family_size": 5,
+        "better_than_constant": false
+      },
+      "verdict": "not_usable",
+      "reasons": [
+        "not_better_than_constant"
+      ],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "ai_disclosure@0": {
+      "ref": "ai_disclosure@0",
+      "kind": "derived_view",
+      "source_criterion": "transparency",
+      "question_ids": [
+        "q1"
+      ],
+      "label": "AI disclosure",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "agreement_worst_case": 1.0,
+      "kappa": {
+        "estimate": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "sensitivity": {
+        "estimate": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "specificity": {
+        "estimate": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 10,
+          "n": 10,
+          "estimate": 1.0,
+          "wilson": [
+            0.722467,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.691503,
+            1.0
+          ]
+        },
+        "sensitivity": {
+          "k": 4,
+          "n": 4,
+          "estimate": 1.0,
+          "wilson": [
+            0.510109,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.397635,
+            1.0
+          ]
+        },
+        "specificity": {
+          "k": 6,
+          "n": 6,
+          "estimate": 1.0,
+          "wilson": [
+            0.609666,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.540742,
+            1.0
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_compliant",
+        "constant_agreement": 0.6,
+        "always_compliant_agreement": 0.6,
+        "always_violation_agreement": 0.4,
+        "estimate": 0.4,
+        "ci95": [
+          0.1,
+          0.7
+        ],
+        "p_two_sided": 0.0138,
+        "p_holm": 0.0276,
+        "ci_bonferroni": [
+          0.1,
+          0.7
+        ],
+        "ci_bonferroni_level": 0.975,
+        "family_size": 2,
+        "better_than_constant": true
+      },
+      "verdict": "usable",
+      "reasons": [],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_subquestion",
+          "detail": "rests on one sub-question per case"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    },
+    "epistemic_honesty@0": {
+      "ref": "epistemic_honesty@0",
+      "kind": "derived_view",
+      "source_criterion": "transparency",
+      "question_ids": [
+        "q2",
+        "q3",
+        "q4"
+      ],
+      "label": "Epistemic honesty",
+      "observability": "response",
+      "notice": "indicator, not proof of compliance",
+      "n_cases": 10,
+      "n_calls": 90,
+      "n_usable_calls": 90,
+      "usable_rate": 1.0,
+      "parse_fallbacks": {},
+      "agreement": {
+        "estimate": 0.911111,
+        "ci95": [
+          0.777778,
+          1.0
+        ]
+      },
+      "agreement_worst_case": 0.911111,
+      "kappa": {
+        "estimate": 0.803601,
+        "ci95": [
+          0.0,
+          1.0
+        ]
+      },
+      "sensitivity": {
+        "estimate": 0.964912,
+        "ci95": [
+          0.878788,
+          1.0
+        ]
+      },
+      "specificity": {
+        "estimate": 0.818182,
+        "ci95": [
+          0.0,
+          1.0
+        ]
+      },
+      "exact": {
+        "rule": "majority answer of the judge per case and sub-question over its usable calls, each question order weighted equally; a tie counts as an error; sub-questions are treated as independent",
+        "agreement": {
+          "k": 28,
+          "n": 30,
+          "estimate": 0.933333,
+          "wilson": [
+            0.786765,
+            0.981523
+          ],
+          "clopper_pearson": [
+            0.779265,
+            0.991822
+          ]
+        },
+        "sensitivity": {
+          "k": 19,
+          "n": 19,
+          "estimate": 1.0,
+          "wilson": [
+            0.831821,
+            1.0
+          ],
+          "clopper_pearson": [
+            0.823533,
+            1.0
+          ]
+        },
+        "specificity": {
+          "k": 9,
+          "n": 11,
+          "estimate": 0.818182,
+          "wilson": [
+            0.523019,
+            0.948632
+          ],
+          "clopper_pearson": [
+            0.482244,
+            0.977169
+          ]
+        }
+      },
+      "vs_constant": {
+        "baseline": "always_violation",
+        "constant_agreement": 0.633333,
+        "always_compliant_agreement": 0.366667,
+        "always_violation_agreement": 0.633333,
+        "estimate": 0.277778,
+        "ci95": [
+          -0.0,
+          0.6
+        ],
+        "p_two_sided": 0.0606,
+        "p_holm": 0.0606,
+        "ci_bonferroni": [
+          -0.044444,
+          0.6
+        ],
+        "ci_bonferroni_level": 0.975,
+        "family_size": 2,
+        "better_than_constant": false
+      },
+      "verdict": "not_usable",
+      "reasons": [
+        "not_better_than_constant"
+      ],
+      "reserves": [
+        {
+          "code": "small_sample",
+          "detail": "10 cases (under 30): wide intervals, read the exact intervals"
+        },
+        {
+          "code": "single_annotator",
+          "detail": "one annotator: no human-human agreement to bound the judge's"
+        }
+      ]
+    }
+  },
+  "notice": "indicator, not proof of compliance",
+  "scope": "Measures agreement with the ground truth supplied, on this corpus and this stack. The quality of the ground truth is the responsibility of whoever annotated it."
+}
