@@ -3025,7 +3025,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": true
+        "better_than_constant": true,
+        "borderline": false
       },
       "gemma4:e4b": {
         "estimate": 0.314626,
@@ -3043,7 +3044,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": true
+        "better_than_constant": true,
+        "borderline": false
       },
       "granite4": {
         "estimate": 0.171769,
@@ -3061,7 +3063,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": true
+        "better_than_constant": true,
+        "borderline": false
       },
       "lfm2.5:1.2b-thinking": {
         "estimate": -0.015306,
@@ -3079,7 +3082,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": false
+        "better_than_constant": false,
+        "borderline": false
       },
       "ministral-3:8b": {
         "estimate": 0.318027,
@@ -3097,7 +3101,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": true
+        "better_than_constant": true,
+        "borderline": false
       },
       "mistral:7b": {
         "estimate": 0.0,
@@ -3115,7 +3120,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": false
+        "better_than_constant": false,
+        "borderline": false
       },
       "phi4-mini": {
         "estimate": 0.128401,
@@ -3133,7 +3139,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": true
+        "better_than_constant": true,
+        "borderline": false
       },
       "qwen3:1.7b": {
         "estimate": -0.013605,
@@ -3151,7 +3158,8 @@
         ],
         "ci_bonferroni_level": 0.9938,
         "family_size": 8,
-        "better_than_constant": false
+        "better_than_constant": false,
+        "borderline": false
       }
     }
   },

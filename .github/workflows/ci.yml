@@ -67,7 +67,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tests of scripts/
-        run: uv run --no-project --with pytest python -m pytest scripts/tests -q -p no:cacheprovider
+        run: uv run --no-project --with pytest --with pyyaml python -m pytest scripts/tests -q -p no:cacheprovider
 
   # The govllm library (back/govllm-core): built as a wheel, installed in a clean
   # virtual environment, tested against the installed wheel (not the sources).

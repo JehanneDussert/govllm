@@ -101,6 +101,13 @@ def test_validity(data, judges, registry, reference):
             want["estimate"], want["ci95"], want["n_cases"], want["n_case_runs"]), j
 
 
+def _decision(test, adjusted, alpha=0.05):
+    """Rule of govllm.validation, restated here to check the published flags."""
+    better = test.estimate > 0 and adjusted.p_holm < alpha
+    return {"better_than_constant": better,
+            "borderline": better and adjusted.ci_bonferroni[0] <= 0}
+
+
 def test_kappa_and_better_than_constant(data, judges, registry, reference):
     ref = reference["chance_corrected"]
     family = {}
@@ -147,5 +154,18 @@ def test_kappa_and_better_than_constant(data, judges, registry, reference):
         got = {"estimate": r.estimate, "ci95": list(r.ci95), "p_two_sided_vs_0": r.p_two_sided_vs_0,
                "n_cases": r.n_cases, "n_case_runs": r.n_case_runs, "p_holm": a.p_holm,
                "ci_bonferroni": list(a.ci_bonferroni), "ci_bonferroni_level": a.ci_bonferroni_level,
-               "family_size": a.family_size, "better_than_constant": a.ci_bonferroni[0] > 0}
+               "family_size": a.family_size, **_decision(r, a)}
         assert got == want, name
+
+    # Three more judges, whatever their results: here three tests with no difference at
+    # all, the worst case for the Holm p of the others. Only granite4 is affected: Holm
+    # keeps it above the constant judge, its Bonferroni CI crosses 0.
+    no_difference = stats.cluster_bootstrap({"c1": [0.0], "c2": [0.0]}, B, "placeholder")
+    larger = {**family, **{f"placeholder {i}": no_difference for i in range(3)}}
+    adjusted = stats.holm(larger)
+    decisions = {name: _decision(larger[name], adjusted[name]) for name in family}
+    assert decisions["granite4"] == {"better_than_constant": True, "borderline": True}
+    assert (adjusted["granite4"].p_holm, adjusted["granite4"].ci_bonferroni[0]) == (0.0392, -0.006803)
+    for name in set(family) - {"granite4"}:
+        want = ref["validity_minus_constant"][name]
+        assert decisions[name] == {k: want[k] for k in ("better_than_constant", "borderline")}, name

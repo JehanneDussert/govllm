@@ -4,6 +4,19 @@ Thanks for considering a contribution. This is a solo research project that grew
 
 ---
 
+## Become an annotator
+
+The ground truth corpus has only one annotator. You can help make it stronger, and you do not need to code.
+
+- **Who:** lawyers, data protection officers, and people who work on compliance or AI.
+- **The task:** read short exchanges with an AI and answer yes/no questions, on your own and without seeing the other annotators' answers.
+- **The pilot:** 20 short cases, in French and English, with a guide in French. It takes 2 to 3 hours.
+- **To volunteer:** [open an issue titled "Annotator"](https://github.com/JehanneDussert/govllm/issues/new?title=Annotator), without any personal data (issues are public), or write to me through [my website](https://www.jehannedussert.com).
+
+**The cases are not public before the annotation.** Please do not publish them or discuss them in an issue.
+
+---
+
 ## Setup
 
 **Prerequisites:** Docker, Docker Compose, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) models pulled locally.
@@ -89,7 +102,7 @@ These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull
 - **No `print()` in backend code** — use the standard `logging` module. (Standalone scripts under `back/evaluation/scripts/` and top-level `scripts/` are the exception — they're operational tools, not library code, and use `print()` freely.)
 - **Strict Pydantic schemas** — avoid free-form `dict` payloads where a typed schema is possible.
 - **`make lint` / `make format`** before submitting — runs `ruff` on `back/` and `eslint`/prettier-equivalent on `front/`.
-- **Keep `back/README.md`, `front/README.md`, and the root `README.md` in sync** with any new endpoint, view, or feature added in the same change.
+- **Keep the docs in sync** with any new endpoint, view, or feature added in the same change: `back/README.md`, `front/README.md`, `docs/design.md` (platform, architecture, design decisions), `docs/governance_profiles.md` (profiles and criteria) and `docs/results.md` (figures). The root `README.md` stays short: change it only if what it says is no longer true, and put the detail in `docs/`.
 
 ---
 
@@ -143,6 +156,8 @@ Two separate steps — skipping the first is a documented silent-failure trap:
    All model-specific call quirks (extended token budgets, thinking-mode toggles, extended context windows) live in **one file**, shipped with the govllm library: `back/govllm-core/src/govllm/data/model_quirks.json`. It's read by `govllm.ModelQuirks` (used by every judge call of the service through `services/judge.py`: score mode, checklist mode, warm-up) and by `scripts/run_fewshot_groundtruth.py` (few-shot calibration, its own LiteLLM request), so a model added to `extended_token_models` there gets the same treatment everywhere automatically. Don't hardcode a model-specific `max_tokens`/`num_ctx` value inline — add it to `model_quirks.json` instead. Checklist mode deliberately applies only `no_think_models` and `extended_token_models`: see `_checklist_mode` in the file (#57).
 
    To diagnose: test the model directly against LiteLLM (bypassing the app) with a realistic-length prompt and a generous `max_tokens` (4000+). If `finish_reason: "stop"` and valid JSON come back where the default budget failed, add the model to `extended_token_models` in `model_quirks.json` — don't guess at a fix without reproducing the failure first.
+
+Once its test-retest runs are published, add its release date to `docs/benchmark/models.json` and rebuild the leaderboard page: see the top of `scripts/build_leaderboard.py`.
 
 ## Proposing a new governance profile or criterion
 

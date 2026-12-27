@@ -13,9 +13,12 @@ REGISTRY_FILE = Path(__file__).resolve().parent.parent / "docs" / "benchmark" / 
 _data = json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
 MODELS: dict[str, dict] = {m["slug"]: m for m in _data["models"]}
 SETS: dict[str, list[str]] = _data["sets"]
+# Judges tested after the published test-retest: they have a name, but select() never returns them.
+TESTED_LATER: dict[str, dict] = {m["slug"]: m for m in _data["tested_later"]}
+_ALL = {**MODELS, **TESTED_LATER}
 
 # Lookups from the other spellings found in result files / the DB.
-_BY_ID = {m["id"]: m["slug"] for m in _data["models"]}
+_BY_ID = {m["id"]: slug for slug, m in _ALL.items()}
 _BY_FILE_SLUG = {m.get("file_slug", m["slug"]): m["slug"] for m in _data["models"]}
 
 
@@ -26,7 +29,7 @@ def short_name(ollama_id: str) -> str:
 
 def slug_of(name: str) -> str:
     """Registry slug from an Ollama id ('ollama/gemma3:4b'), a file slug, or a slug."""
-    if name in MODELS:
+    if name in _ALL:
         return name
     if name in _BY_ID:
         return _BY_ID[name]
@@ -48,7 +51,7 @@ def select(spec: str | None) -> list[str]:
 
 
 def label(slug: str) -> str:
-    return MODELS[slug]["label"]
+    return _ALL[slug]["label"]
 
 
 def color(slug: str) -> str:
