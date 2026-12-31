@@ -112,7 +112,9 @@ def _switch_use_case(client: httpx.Client, use_case_id: str) -> None:
     client.post(f"{EVAL_URL}/config/judge/use-case/{use_case_id}", timeout=10).raise_for_status()
 
 
-def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> str:
+def _chat_with_metadata(
+    client: httpx.Client, prompt: str, model: str, timeout: int = 300
+) -> tuple[str, dict]:
     resp = client.post(
         f"{GATEWAY_URL}/chat",
         json={"messages": [{"role": "user", "content": prompt}], "model": model, "stream": False},
@@ -120,7 +122,17 @@ def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> 
     )
     resp.raise_for_status()
     body = resp.json()
-    return body["content"] if "content" in body else body["choices"][0]["message"]["content"]
+    content = body["content"] if "content" in body else body["choices"][0]["message"]["content"]
+    sampling = {
+        "generation_temperature": body.get("generation_temperature"),
+        "generation_seed": body.get("generation_seed"),
+    }
+    return content, sampling
+
+
+def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> str:
+    content, _ = _chat_with_metadata(client, prompt, model, timeout=timeout)
+    return content
 
 
 def _trigger_eval(client: httpx.Client, trace_id: str, model: str, question: str, answer: str) -> None:
@@ -235,12 +247,19 @@ def generate_references(models: list[str], prompts: list[dict], timeout: int = 3
                         _switch_profile(client, profile_id)
                         current_profile = profile_id
 
-                    answer = _chat(client, prompt, model, timeout=timeout)
-                    entries.append({
+                    answer, sampling = _chat_with_metadata(client, prompt, model, timeout=timeout)
+                    entry = {
                         "id": pid, "use_case": use_case,
                         "governance_profile": profile,
                         "prompt": prompt, "answer": answer,
-                    })
+                    }
+                    if sampling["generation_temperature"] is not None:
+                        entry["generation_temperature"] = sampling["generation_temperature"]
+                        raw_doc["generation_temperature"] = sampling["generation_temperature"]
+                    if sampling["generation_seed"] is not None:
+                        entry["generation_seed"] = sampling["generation_seed"]
+                        raw_doc["generation_seed"] = sampling["generation_seed"]
+                    entries.append(entry)
                     _save_reference(model, raw_doc, entries)
                     print(f"OK  ({len(answer)} chars)")
 

@@ -135,6 +135,8 @@ async def evaluate_trace(
     chat_mode: bool = True,
     latency_ms: int | None = None,
     started_at: str | None = None,
+    generation_temperature: float | None = None,
+    generation_seed: int | None = None,
 ) -> EvalResult | None:
     config: JudgeConfig = await get_judge_config()
 
@@ -329,6 +331,14 @@ async def evaluate_trace(
             judges,
         )
 
+    effective_temperature = (
+        generation_temperature
+        if generation_temperature is not None
+        else config.generation_temperature
+    )
+    effective_seed = (
+        generation_seed if generation_seed is not None else config.generation_seed
+    )
     await create_trace(
         trace_id=trace_id,
         name="chat",
@@ -342,6 +352,8 @@ async def evaluate_trace(
             "use_case_id": config.active_use_case_id,
             "profile_id": config.active_profile_id,
             "judge_model": config.judge_model,
+            "generation_temperature": effective_temperature,
+            "generation_seed": effective_seed,
             "self_judged": bool(self_judged),
             "self_judged_criteria": self_judged,
             "judge_substitutions": [s.model_dump() for s in substitutions],

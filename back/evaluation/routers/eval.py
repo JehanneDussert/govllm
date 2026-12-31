@@ -16,6 +16,8 @@ class EvalRequest(BaseModel):
     answer: str
     latency_ms: int | None = None
     started_at: str | None = None
+    generation_temperature: float | None = None
+    generation_seed: int | None = None
 
 
 @router.post("/score", status_code=202)
@@ -29,6 +31,8 @@ async def trigger_eval(req: EvalRequest, background_tasks: BackgroundTasks):
         answer=req.answer,
         latency_ms=req.latency_ms,
         started_at=req.started_at,
+        generation_temperature=req.generation_temperature,
+        generation_seed=req.generation_seed,
     )
     return {"status": "evaluating", "trace_id": req.trace_id}
 

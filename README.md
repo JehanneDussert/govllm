@@ -60,6 +60,7 @@ GovLLM is also a self-hosted platform. It scores your LLMs' answers continuously
 - **Criteria you choose:** profiles aligned with the AI Act, GDPR, ANSSI, OWASP and RGAA
 - **Local by default:** prompts, answers and scores stay on your infrastructure ([what still goes out](docs/design.md#what-leaves-the-infrastructure))
 - **No self-judging:** a model never evaluates its own answers
+- **Fixed generation sampling:** gateway chat calls default to `generation_temperature: 0.0` (with an optional `generation_seed` in governance config) and record the effective values in Langfuse trace metadata and benchmark reference files
 
 You need Docker, docker compose and uv.
 
