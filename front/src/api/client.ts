@@ -120,7 +120,10 @@ export interface ArenaRunResponse {
   prompt: string
   profile_id: string
   sigma: number | null
+  mad?: number | null
   high_variance: boolean
+  disagreement_kind?: 'none' | 'split_panel' | 'single_outlier'
+  outlier_judge?: string | null
   judges: ArenaJudge[]
   criteria_labels: Record<string, string>
 }

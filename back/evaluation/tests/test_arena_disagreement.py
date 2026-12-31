@@ -145,6 +145,36 @@ def test_mad_judge_centred_removes_per_judge_offset():
     assert centred_res["mad"] == 0.0
     assert centred_res["high_variance"] is False
 
+    # Centred outlier detection picks the judge that deviated from its own baseline,
+    # not a consistently strict judge with a lower raw score.
+    outlier_panel = [
+        _judge("ollama/j1", {"transparency": 0.9}),
+        _judge("ollama/j2", {"transparency": 0.9}),
+        _judge("ollama/j3", {"transparency": 0.9}),
+        _judge("ollama/strict", {"transparency": 0.1}),
+        _judge("ollama/outlier", {"transparency": 0.2}),
+    ]
+    outlier_means = {
+        "ollama/j1": 0.9,
+        "ollama/j2": 0.9,
+        "ollama/j3": 0.9,
+        "ollama/strict": 0.1,
+        "ollama/outlier": 0.9,
+    }
+    outlier_cfg = JudgeConfig(
+        criteria=[],
+        variance_threshold=0.1,
+        disagreement_method="mad",
+        mad_threshold=0.1,
+    )
+    outlier_res = assess_disagreement(
+        outlier_panel, outlier_cfg, judge_means=outlier_means
+    )
+    assert outlier_res["mad"] == 0.0
+    assert outlier_res["high_variance"] is False
+    assert outlier_res["disagreement_kind"] == "single_outlier"
+    assert outlier_res["outlier_judge"] == "ollama/outlier"
+
 
 def test_list_sessions_high_variance_post_filters_without_premature_sql_limit(monkeypatch):
     import asyncio

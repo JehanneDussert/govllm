@@ -174,11 +174,17 @@ def _has_dissent_split(
     return False
 
 
-def _find_outlier_judge(judges: list[ArenaJudge]) -> str | None:
+def _find_outlier_judge(
+    judges: list[ArenaJudge],
+    judge_means: dict[str, float] | None = None,
+) -> str | None:
     by_criterion: dict[str, list[float]] = {}
     for judge in judges:
+        offset = judge_means.get(judge.model_name, 0.0) if judge_means else 0.0
         for score in judge.scores:
-            by_criterion.setdefault(score.criterion_id, []).append(score.score)
+            by_criterion.setdefault(score.criterion_id, []).append(
+                score.score - offset
+            )
     medians = {
         cid: median(scores)
         for cid, scores in by_criterion.items()
@@ -189,8 +195,9 @@ def _find_outlier_judge(judges: list[ArenaJudge]) -> str | None:
     best_model: str | None = None
     best_dist = -1.0
     for judge in judges:
+        offset = judge_means.get(judge.model_name, 0.0) if judge_means else 0.0
         dists = [
-            abs(s.score - medians[s.criterion_id])
+            abs((s.score - offset) - medians[s.criterion_id])
             for s in judge.scores
             if s.criterion_id in medians
         ]
@@ -225,7 +232,7 @@ def assess_disagreement(
     if config.disagreement_method == "sigma":
         if sigma_high and mad is not None and mad < config.mad_threshold:
             kind = "single_outlier"
-            outlier_judge = _find_outlier_judge(judges)
+            outlier_judge = _find_outlier_judge(judges, judge_means=judge_means)
         elif sigma_high:
             kind = "split_panel"
             outlier_judge = None
@@ -237,7 +244,7 @@ def assess_disagreement(
         outlier_judge = None
     elif sigma_high:
         kind = "single_outlier"
-        outlier_judge = _find_outlier_judge(judges)
+        outlier_judge = _find_outlier_judge(judges, judge_means=judge_means)
     else:
         kind = "none"
         outlier_judge = None
