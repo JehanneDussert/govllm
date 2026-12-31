@@ -16,6 +16,12 @@ class GatewaySettings(BaseSettings):
     default_model: str
     benchmark_models: list[str]
     allowed_origins: list[str]
+    # Optional Langfuse tracing (#19): disabled when host or keys are empty
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str | None = None
+    langfuse_connect_timeout: float = 5.0
+    langfuse_read_timeout: float = 15.0
 
     @field_validator("benchmark_models", "allowed_origins", mode="before")
     @classmethod

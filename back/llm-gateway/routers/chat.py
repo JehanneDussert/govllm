@@ -1,21 +1,26 @@
 # SPDX-FileCopyrightText: 2025-2026 Jehanne Dussert <https://www.linkedin.com/in/jehanne-dussert>
 # SPDX-License-Identifier: EUPL-1.2
 
+import asyncio
 import json
 import logging
+import time
 import uuid
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
+from services import litellm_client
+from services.redis_publisher import get_redis, publish_event
+from shared.config import GatewaySettings, get_gateway_settings
+from shared.langfuse import LangfuseClient
 from shared.schemas.chat import ChatRequest, ChatResponse
 from shared.schemas.events import LLMEvent
-from shared.config import get_gateway_settings, GatewaySettings
-from services import litellm_client
-from services.redis_publisher import publish_event, get_redis
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+_background_tasks: set[asyncio.Task] = set()
 
 JUDGE_CONFIG_KEY = "config:judge"
 
@@ -60,13 +65,50 @@ async def _governance_system_prompt() -> str | None:
         return None
 
 
+def _get_langfuse_client(settings: GatewaySettings) -> LangfuseClient | None:
+    if not (
+        settings.langfuse_host
+        and settings.langfuse_public_key
+        and settings.langfuse_secret_key
+    ):
+        return None
+    return LangfuseClient(
+        host=settings.langfuse_host,
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key,
+        connect_timeout=settings.langfuse_connect_timeout,
+        read_timeout=settings.langfuse_read_timeout,
+    )
+
+
+def _schedule_langfuse_task(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+
+    def _on_done(done_task: asyncio.Task) -> None:
+        _background_tasks.discard(done_task)
+        if done_task.cancelled():
+            return
+        exc = done_task.exception()
+        if exc is not None:
+            logger.warning(
+                f"Background Langfuse recording failed: {type(exc).__name__}: {exc}"
+            )
+
+    task.add_done_callback(_on_done)
+    return task
+
+
 @router.post("", response_model=None)
 async def chat(
     request: ChatRequest,
+    background_tasks: BackgroundTasks,
     settings: GatewaySettings = Depends(get_gateway_settings),
 ):
     model = request.model or settings.default_model
     messages = [m.model_dump() for m in request.messages]
+    trace_id = request.session_id or str(uuid.uuid4())
+    lf_client = _get_langfuse_client(settings)
 
     # Prepend governance system prompt unless the caller already sent one
     if not any(m["role"] == "system" for m in messages):
@@ -77,33 +119,78 @@ async def chat(
     if request.stream:
 
         async def event_generator():
-            chunks = []
-            async for chunk in await litellm_client.chat_completion(
-                messages=messages, model=model, stream=True
-            ):
-                chunks.append(chunk)
-                yield f"data: {chunk}"
-            yield "data: [DONE]"
+            started_at = datetime.now(UTC).isoformat()
+            start = time.monotonic()
+            content_parts: list[str] = []
+            usage: dict | None = None
+            try:
+                async for chunk in await litellm_client.chat_completion(
+                    messages=messages, model=model, stream=True
+                ):
+                    try:
+                        parsed = json.loads(chunk)
+                        if isinstance(parsed, dict):
+                            choices = parsed.get("choices") or []
+                            if choices and isinstance(choices[0], dict):
+                                delta = choices[0].get("delta") or {}
+                                piece = delta.get("content")
+                                if isinstance(piece, str):
+                                    content_parts.append(piece)
+                            if isinstance(parsed.get("usage"), dict):
+                                usage = parsed["usage"]
+                    except json.JSONDecodeError:
+                        pass
+                    yield f"data: {chunk}"
+                yield "data: [DONE]"
+            finally:
+                if lf_client is not None:
+                    latency_ms = round((time.monotonic() - start) * 1000, 2)
+                    _schedule_langfuse_task(
+                        lf_client.record_generation(
+                            trace_id=trace_id,
+                            model=model,
+                            messages=messages,
+                            output="".join(content_parts),
+                            started_at=started_at,
+                            latency_ms=latency_ms,
+                            usage=usage,
+                            name="chat",
+                        )
+                    )
 
         return StreamingResponse(
             event_generator(),
             media_type="text/event-stream",
-            headers={"X-Model": model},
+            headers={"X-Model": model, "X-Trace-Id": trace_id},
         )
 
+    started_at = datetime.now(UTC).isoformat()
     result = await litellm_client.chat_completion(
         messages=messages, model=model, stream=False
     )
 
+    if lf_client is not None:
+        background_tasks.add_task(
+            lf_client.record_generation,
+            trace_id=trace_id,
+            model=result.get("model", model),
+            messages=messages,
+            output=result["content"],
+            started_at=started_at,
+            latency_ms=result["latency_ms"],
+            usage=result.get("usage"),
+            name="chat",
+        )
+
     # (async) Publish event to evaluation (fire-and-forget)
     event = LLMEvent(
-        trace_id=request.session_id or str(uuid.uuid4()),
+        trace_id=trace_id,
         model=model,
         input=messages[-1].get("content", ""),
         output=result["content"],
         latency_ms=result["latency_ms"],
         usage=result.get("usage", {}),
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now(UTC).isoformat(),
     )
     await publish_event(event)
 

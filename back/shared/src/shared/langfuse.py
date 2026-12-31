@@ -4,7 +4,7 @@
 import base64
 import logging
 import uuid as _uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -14,6 +14,36 @@ logger = logging.getLogger(__name__)
 # connect/read timeouts so a slow Langfuse never stalls an evaluation.
 DEFAULT_CONNECT_TIMEOUT = 5.0
 DEFAULT_READ_TIMEOUT = 15.0
+
+
+def _normalize_usage(usage: dict | None) -> dict | None:
+    """Normalize OpenAI/LiteLLM token usage dict for Langfuse ingestion."""
+    if not isinstance(usage, dict):
+        return None
+    mapping = (
+        ("input", ("prompt_tokens", "input")),
+        ("output", ("completion_tokens", "output")),
+        ("total", ("total_tokens", "total")),
+    )
+    normalized: dict[str, int | str] = {}
+    for target, keys in mapping:
+        for key in keys:
+            val = usage.get(key)
+            if isinstance(val, int) and not isinstance(val, bool):
+                normalized[target] = val
+                break
+    if not normalized:
+        return None
+    normalized["unit"] = "TOKENS"
+    return normalized
+
+
+def _compute_end_time(start_ts: str, latency_ms: float) -> str:
+    try:
+        start_dt = datetime.fromisoformat(start_ts)
+        return (start_dt + timedelta(milliseconds=float(latency_ms))).isoformat()
+    except ValueError:
+        return start_ts
 
 
 class LangfuseClient:
@@ -98,7 +128,7 @@ class LangfuseClient:
         latency_ms: int | None = None,
         metadata: dict | None = None,
     ) -> None:
-        ts = started_at or datetime.now(timezone.utc).isoformat()
+        ts = started_at or datetime.now(UTC).isoformat()
         batch: list[dict] = [
             {
                 "type": "trace-create",
@@ -115,18 +145,14 @@ class LangfuseClient:
             }
         ]
         if latency_ms is not None:
-            try:
-                start_dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-                end_ts = (start_dt + timedelta(milliseconds=latency_ms)).isoformat()
-            except Exception:
-                end_ts = ts
+            end_ts = _compute_end_time(ts, latency_ms)
             batch.append(
                 {
                     "type": "generation-create",
                     "id": str(_uuid.uuid4()),
                     "timestamp": ts,
                     "body": {
-                        "id": str(_uuid.uuid4()),
+                        "id": f"{trace_id}-gen",
                         "traceId": trace_id,
                         "name": "llm-generation",
                         "model": model,
@@ -147,6 +173,73 @@ class LangfuseClient:
         except httpx.HTTPError as exc:
             logger.warning(
                 f"Langfuse create_trace failed for trace {trace_id}: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+    async def record_generation(
+        self,
+        trace_id: str,
+        model: str,
+        messages: list[dict],
+        output: str,
+        started_at: str | None = None,
+        latency_ms: float | None = None,
+        usage: dict | None = None,
+        name: str = "chat",
+        generation_id: str | None = None,
+        metadata: dict | None = None,
+    ) -> None:
+        """Record a gateway LLM call as a Langfuse trace + generation (#19)."""
+        ts = started_at or datetime.now(UTC).isoformat()
+        end_ts = _compute_end_time(ts, latency_ms) if latency_ms is not None else ts
+        last_input = messages[-1].get("content", "") if messages else ""
+        gen_body: dict = {
+            "id": generation_id or f"{trace_id}-gen",
+            "traceId": trace_id,
+            "name": "llm-generation",
+            "model": model,
+            "input": messages,
+            "output": output,
+            "startTime": ts,
+            "endTime": end_ts,
+        }
+        norm_usage = _normalize_usage(usage)
+        if norm_usage is not None:
+            gen_body["usage"] = norm_usage
+        if metadata:
+            gen_body["metadata"] = metadata
+
+        batch: list[dict] = [
+            {
+                "type": "trace-create",
+                "id": str(_uuid.uuid4()),
+                "timestamp": ts,
+                "body": {
+                    "id": trace_id,
+                    "name": name,
+                    "timestamp": ts,
+                    "input": last_input,
+                    "output": output,
+                    "metadata": metadata or {},
+                },
+            },
+            {
+                "type": "generation-create",
+                "id": str(_uuid.uuid4()),
+                "timestamp": ts,
+                "body": gen_body,
+            },
+        ]
+        try:
+            async with httpx.AsyncClient(timeout=self._write_timeout()) as client:
+                await client.post(
+                    f"{self.host}/api/public/ingestion",
+                    headers=self._auth_header(),
+                    json={"batch": batch},
+                )
+        except httpx.HTTPError as exc:
+            logger.warning(
+                f"Langfuse record_generation failed for trace {trace_id}: "
                 f"{type(exc).__name__}: {exc}"
             )
 
