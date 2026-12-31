@@ -123,10 +123,13 @@ async def chat(
             start = time.monotonic()
             content_parts: list[str] = []
             usage: dict | None = None
+            received_chunk = False
+            completed = False
             try:
                 async for chunk in await litellm_client.chat_completion(
                     messages=messages, model=model, stream=True
                 ):
+                    received_chunk = True
                     try:
                         parsed = json.loads(chunk)
                         if isinstance(parsed, dict):
@@ -141,9 +144,10 @@ async def chat(
                     except json.JSONDecodeError:
                         pass
                     yield f"data: {chunk}"
+                completed = True
                 yield "data: [DONE]"
             finally:
-                if lf_client is not None:
+                if lf_client is not None and (completed or received_chunk):
                     latency_ms = round((time.monotonic() - start) * 1000, 2)
                     _schedule_langfuse_task(
                         lf_client.record_generation(

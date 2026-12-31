@@ -292,3 +292,40 @@ def test_gateway_skips_langfuse_when_unconfigured(monkeypatch):
     resp = asyncio.run(chat_mod.chat(req, bg, settings=settings))
     assert resp.content == "ok"
     assert bg.tasks == []
+
+
+def test_streaming_chat_failure_before_first_chunk_skips_langfuse(monkeypatch):
+    chat_mod, fake_litellm = _load_gateway_chat_module(monkeypatch)
+    recorded_calls: list[dict] = []
+
+    async def _failing_chat_completion(messages, model, stream=True, **_kwargs):
+        raise httpx.ConnectError("litellm unreachable")
+
+    async def _fake_record_generation(self, **kwargs):
+        recorded_calls.append(kwargs)
+
+    fake_litellm.chat_completion = _failing_chat_completion
+    monkeypatch.setattr(LangfuseClient, "record_generation", _fake_record_generation)
+
+    async def _run():
+        bg = BackgroundTasks()
+        req = ChatRequest(
+            messages=[ChatMessage(role="user", content="Hello")],
+            model="ollama/phi4-mini",
+            stream=True,
+            session_id="sess-stream-fail",
+        )
+        resp = await chat_mod.chat(req, bg, settings=_gateway_settings())
+        raised = False
+        try:
+            async for _ in resp.body_iterator:
+                pass
+        except httpx.ConnectError:
+            raised = True
+        assert raised is True
+        if chat_mod._background_tasks:
+            await asyncio.gather(*list(chat_mod._background_tasks))
+
+    asyncio.run(_run())
+    assert recorded_calls == []
+
