@@ -131,7 +131,10 @@ export interface ArenaSession {
   profile_id: string
   use_case_id: string | null
   sigma: number | null
+  mad?: number | null
   high_variance: boolean
+  disagreement_kind?: 'none' | 'split_panel' | 'single_outlier'
+  outlier_judge?: string | null
   user_vote: string | null
   created_at: string
   judges: ArenaJudge[]
@@ -205,6 +208,9 @@ export interface JudgeConfig {
   routing_strategy: string
   alpha: number
   variance_threshold: number
+  disagreement_method?: 'sigma' | 'mad' | 'dissent'
+  mad_threshold?: number
+  dissent_min_judges?: number
   score_window?: number // aggregates: last N evaluations per (model, use case)
   min_evaluations?: number // compliance gate: fewer evaluations = excluded (insufficient data)
   aggregate_judges?: string[] | null // judges whose evaluations feed the aggregates (null = all)

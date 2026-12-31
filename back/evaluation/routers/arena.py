@@ -19,7 +19,7 @@ from db.models import (
     IncoherenceScore,
     IncoherenceReport,
 )
-from services.arena import run_arena, run_arena_stream
+from services.arena import assess_disagreement, run_arena, run_arena_stream
 
 router = APIRouter(prefix="/arena", tags=["arena"])
 
@@ -77,15 +77,20 @@ async def list_sessions(
 
     pool = await get_pool()
     async with pool.acquire() as conn:
+        post_filter = high_variance and config.disagreement_method != "sigma"
         conditions = []
-        params: list = [limit]
+        params: list = []
         if profile_id:
             params.append(profile_id)
             conditions.append(f"s.profile_id = ${len(params)}")
-        if high_variance:
+        if high_variance and not post_filter:
             params.append(variance_threshold)
             conditions.append(f"s.sigma >= ${len(params)}")
         where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        limit_clause = ""
+        if not post_filter:
+            params.append(limit)
+            limit_clause = f"LIMIT ${len(params)}"
         sessions_rows = await conn.fetch(
             f"""
             SELECT s.session_id, s.prompt, s.profile_id, s.use_case_id,
@@ -93,7 +98,7 @@ async def list_sessions(
             FROM arena_sessions s
             {where}
             ORDER BY s.created_at DESC
-            LIMIT $1
+            {limit_clause}
             """,
             *params,
         )
@@ -130,20 +135,27 @@ async def list_sessions(
                         scores=[ArenaCriterionScore(**dict(sr)) for sr in score_rows],
                     )
                 )
-            s_sigma = row["sigma"]
+            assessment = assess_disagreement(judges, config, sigma=row["sigma"])
+            if high_variance and not assessment["high_variance"]:
+                continue
             sessions.append(
                 ArenaSession(
                     session_id=row["session_id"],
                     prompt=row["prompt"],
                     profile_id=row["profile_id"],
                     use_case_id=row["use_case_id"],
-                    sigma=s_sigma,
-                    high_variance=s_sigma is not None and s_sigma >= variance_threshold,
+                    sigma=assessment["sigma"],
+                    mad=assessment["mad"],
+                    high_variance=assessment["high_variance"],
+                    disagreement_kind=assessment["disagreement_kind"],
+                    outlier_judge=assessment["outlier_judge"],
                     user_vote=row["user_vote"],
                     created_at=row["created_at"],
                     judges=judges,
                 )
             )
+            if len(sessions) >= limit:
+                break
         return sessions
 
 

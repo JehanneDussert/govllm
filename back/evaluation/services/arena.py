@@ -6,9 +6,9 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator
-from statistics import variance
+from statistics import median, variance
 
-from shared.schemas.judge import JudgeCriterion
+from shared.schemas.judge import JudgeConfig, JudgeCriterion
 from shared.config import get_evaluation_settings
 from services.judge_config import get_judge_config
 from services.judge import call_judge_for_criteria
@@ -130,6 +130,125 @@ def _compute_sigma(judges: list[ArenaJudge]) -> float | None:
     if not variances:
         return None
     return round(sum(variances) / len(variances), 4)
+
+
+MAD_SCALE = 1.4826
+
+
+def _compute_mad(
+    judges: list[ArenaJudge],
+    judge_means: dict[str, float] | None = None,
+) -> float | None:
+    """Mean per-criterion scaled MAD across judges, optionally judge-centred."""
+    by_criterion: dict[str, list[float]] = {}
+    for judge in judges:
+        offset = judge_means.get(judge.model_name, 0.0) if judge_means else 0.0
+        for score in judge.scores:
+            by_criterion.setdefault(score.criterion_id, []).append(
+                score.score - offset
+            )
+
+    mads = [
+        MAD_SCALE * median([abs(v - median(scores)) for v in scores])
+        for scores in by_criterion.values()
+        if len(scores) >= 2
+    ]
+    if not mads:
+        return None
+    return round(sum(mads) / len(mads), 4)
+
+
+def _has_dissent_split(
+    judges: list[ArenaJudge], min_judges: int, cutoff: float
+) -> bool:
+    by_criterion: dict[str, list[float]] = {}
+    for judge in judges:
+        for score in judge.scores:
+            by_criterion.setdefault(score.criterion_id, []).append(score.score)
+
+    for scores in by_criterion.values():
+        compliant = sum(1 for s in scores if s >= cutoff)
+        non_compliant = len(scores) - compliant
+        if compliant >= min_judges and non_compliant >= min_judges:
+            return True
+    return False
+
+
+def _find_outlier_judge(judges: list[ArenaJudge]) -> str | None:
+    by_criterion: dict[str, list[float]] = {}
+    for judge in judges:
+        for score in judge.scores:
+            by_criterion.setdefault(score.criterion_id, []).append(score.score)
+    medians = {
+        cid: median(scores)
+        for cid, scores in by_criterion.items()
+        if len(scores) >= 2
+    }
+    if not medians:
+        return None
+    best_model: str | None = None
+    best_dist = -1.0
+    for judge in judges:
+        dists = [
+            abs(s.score - medians[s.criterion_id])
+            for s in judge.scores
+            if s.criterion_id in medians
+        ]
+        if not dists:
+            continue
+        mean_dist = sum(dists) / len(dists)
+        if mean_dist > best_dist:
+            best_dist = mean_dist
+            best_model = judge.model_name
+    return best_model
+
+
+def assess_disagreement(
+    judges: list[ArenaJudge],
+    config: JudgeConfig,
+    sigma: float | None = None,
+    judge_means: dict[str, float] | None = None,
+) -> dict:
+    """Classify inter-judge disagreement into none, split_panel, or single_outlier (#41)."""
+    eff_sigma = sigma if sigma is not None else _compute_sigma(judges)
+    mad = _compute_mad(judges, judge_means=judge_means)
+    cutoff = config.score_threshold if config.score_threshold is not None else 0.5
+
+    sigma_high = eff_sigma is not None and eff_sigma >= config.variance_threshold
+    if config.disagreement_method == "sigma":
+        is_split = sigma_high
+    elif config.disagreement_method == "dissent":
+        is_split = _has_dissent_split(judges, config.dissent_min_judges, cutoff)
+    else:
+        is_split = mad is not None and mad >= config.mad_threshold
+
+    if config.disagreement_method == "sigma":
+        if sigma_high and mad is not None and mad < config.mad_threshold:
+            kind = "single_outlier"
+            outlier_judge = _find_outlier_judge(judges)
+        elif sigma_high:
+            kind = "split_panel"
+            outlier_judge = None
+        else:
+            kind = "none"
+            outlier_judge = None
+    elif is_split:
+        kind = "split_panel"
+        outlier_judge = None
+    elif sigma_high:
+        kind = "single_outlier"
+        outlier_judge = _find_outlier_judge(judges)
+    else:
+        kind = "none"
+        outlier_judge = None
+
+    return {
+        "sigma": eff_sigma,
+        "mad": mad,
+        "high_variance": is_split,
+        "disagreement_kind": kind,
+        "outlier_judge": outlier_judge,
+    }
 
 
 # ── Persist session to PostgreSQL ─────────────────────────────
@@ -274,10 +393,12 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
             )
         )
 
-    sigma = _compute_sigma(judges)
-    high_variance = sigma is not None and sigma >= config.variance_threshold
+    assessment = assess_disagreement(judges, config)
+    sigma = assessment["sigma"]
+    high_variance = assessment["high_variance"]
     logger.info(
-        f"[arena] Session {session_id} complete — sigma={sigma} high_variance={high_variance}"
+        f"[arena] Session {session_id} complete: sigma={sigma} mad={assessment['mad']} "
+        f"high_variance={high_variance} kind={assessment['disagreement_kind']}"
     )
 
     # Persist
@@ -291,7 +412,10 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
         prompt=request.prompt,
         profile_id=request.profile_id,
         sigma=sigma,
+        mad=assessment["mad"],
         high_variance=high_variance,
+        disagreement_kind=assessment["disagreement_kind"],
+        outlier_judge=assessment["outlier_judge"],
         judges=judges,
         criteria_labels=criteria_labels,
     )
@@ -405,10 +529,12 @@ async def run_arena_stream(
         logger.info(f"[arena/stream] Judge {model} done — score={global_score}")
         yield _sse({"type": "judge_done", "judge": judge.model_dump(mode="json")})
 
-    sigma = _compute_sigma(judges)
-    high_variance = sigma is not None and sigma >= config.variance_threshold
+    assessment = assess_disagreement(judges, config)
+    sigma = assessment["sigma"]
+    high_variance = assessment["high_variance"]
     logger.info(
-        f"[arena/stream] Session {session_id} complete — sigma={sigma} high_variance={high_variance}"
+        f"[arena/stream] Session {session_id} complete: sigma={sigma} mad={assessment['mad']} "
+        f"high_variance={high_variance} kind={assessment['disagreement_kind']}"
     )
     await _persist_session(session_id, request, judges, sigma)
 
@@ -417,7 +543,10 @@ async def run_arena_stream(
             "type": "complete",
             "session_id": str(session_id),
             "sigma": sigma,
+            "mad": assessment["mad"],
             "high_variance": high_variance,
+            "disagreement_kind": assessment["disagreement_kind"],
+            "outlier_judge": assessment["outlier_judge"],
             "criteria_labels": {c.id: c.label for c in active_criteria},
         }
     )
