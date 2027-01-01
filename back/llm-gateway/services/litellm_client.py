@@ -2,9 +2,14 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 import time
-import httpx
 from typing import AsyncIterator
+
+import httpx
 from shared.config import get_gateway_settings
+from shared.schemas.judge import (
+    DEFAULT_GENERATION_SEED,
+    DEFAULT_GENERATION_TEMPERATURE,
+)
 
 settings = get_gateway_settings()
 
@@ -20,8 +25,14 @@ async def chat_completion(
     messages: list[dict],
     model: str,
     stream: bool = True,
+    temperature: float | None = DEFAULT_GENERATION_TEMPERATURE,
+    seed: int | None = DEFAULT_GENERATION_SEED,
 ) -> dict | AsyncIterator[str]:
-    payload = {"model": model, "messages": messages, "stream": stream}
+    payload: dict = {"model": model, "messages": messages, "stream": stream}
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if seed is not None:
+        payload["seed"] = seed
     headers = {
         "Authorization": f"Bearer {settings.litellm_api_key}",
         "Content-Type": "application/json",
@@ -47,6 +58,8 @@ async def _full_completion(payload: dict, headers: dict) -> dict:
         "model": data.get("model", payload["model"]),
         "usage": data.get("usage", {}),
         "latency_ms": round(latency_ms, 2),
+        "generation_temperature": payload.get("temperature"),
+        "generation_seed": payload.get("seed"),
     }
 
 

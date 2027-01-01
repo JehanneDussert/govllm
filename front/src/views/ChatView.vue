@@ -316,6 +316,8 @@ watch(
           :model="msg.model ?? store.currentModel"
           :question="msg.question ?? ''"
           :answer="msg.content"
+          :generation-temperature="msg.generationTemperature"
+          :generation-seed="msg.generationSeed"
         />
       </template>
     </div>

@@ -20,3 +20,5 @@ class ChatResponse(BaseModel):
     content: str
     model: str
     latency_ms: float
+    generation_temperature: float | None = None
+    generation_seed: int | None = None
