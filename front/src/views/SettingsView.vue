@@ -5,9 +5,10 @@
 
 <script setup lang="ts">
 // Imports
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useJudgeStore } from '@/stores/judge'
 import { api } from '@/api/client'
+import type { JudgeConfig } from '@/api/client'
 import { shortModel } from '@/utils/model'
 import { effectiveJudges } from '@/utils/judges'
 
@@ -19,8 +20,14 @@ const store = useJudgeStore()
 
 // Reactive state
 const saved = ref(false)
+const saveError = ref<string | null>(null)
 const availableModels = ref<string[]>([])
 const defaultJudgeModel = ref<string | null>(null)
+const defaultGenerationTemperature = ref<number>(0)
+const useDefaultTemperature = ref(false)
+const temperatureInput = ref('0')
+const seedInput = ref('')
+const generationError = ref<string | null>(null)
 const activeTab = ref<SettingsTabTypes>('profiles')
 const expandedProfile = ref<string | null>(null)
 const expandedUseCase = ref<string | null>(null)
@@ -256,13 +263,131 @@ function togglePanelCriterion(profileId: string, judgeIdx: number, criterionId: 
   else judge.assigned_criteria.push(criterionId)
 }
 
+// Generation parameters (evaluated models)
+function syncGenerationFields(cfg: JudgeConfig | null) {
+  if (!cfg) return
+  if (cfg.generation_temperature === null) {
+    useDefaultTemperature.value = true
+    temperatureInput.value = String(defaultGenerationTemperature.value)
+  } else if (
+    typeof cfg.generation_temperature === 'number' &&
+    Number.isFinite(cfg.generation_temperature)
+  ) {
+    useDefaultTemperature.value = false
+    temperatureInput.value = String(cfg.generation_temperature)
+  } else {
+    useDefaultTemperature.value = false
+    temperatureInput.value = String(defaultGenerationTemperature.value)
+  }
+  seedInput.value =
+    typeof cfg.generation_seed === 'number' && Number.isInteger(cfg.generation_seed)
+      ? String(cfg.generation_seed)
+      : ''
+  generationError.value = null
+}
+
+function validateGenerationParams():
+  | { ok: true; temperature: number | null; seed: number | null }
+  | { ok: false; message: string } {
+  let temperature: number | null = null
+  if (!useDefaultTemperature.value) {
+    const trimmedTemp = temperatureInput.value.trim()
+    const parsedTemp = trimmedTemp === '' ? Number.NaN : Number(trimmedTemp)
+    if (!Number.isFinite(parsedTemp) || parsedTemp < 0 || parsedTemp > 2) {
+      return {
+        ok: false,
+        message: 'Temperature must be between 0 and 2, or check "Use the model\'s default".',
+      }
+    }
+    temperature = parsedTemp === 0 ? 0 : parsedTemp
+  }
+
+  let seed: number | null = null
+  const trimmedSeed = seedInput.value.trim()
+  if (trimmedSeed !== '') {
+    if (!/^-?\d+$/.test(trimmedSeed)) {
+      return { ok: false, message: 'Seed must be a whole number, or left empty.' }
+    }
+    const parsedSeed = Number(trimmedSeed)
+    if (!Number.isSafeInteger(parsedSeed)) {
+      return { ok: false, message: 'Seed must be a whole number, or left empty.' }
+    }
+    seed = parsedSeed === 0 ? 0 : parsedSeed
+  }
+
+  return { ok: true, temperature, seed }
+}
+
+function onTemperatureInput(value: string) {
+  temperatureInput.value = value
+  const check = validateGenerationParams()
+  generationError.value = check.ok ? null : check.message
+}
+
+function onToggleDefaultTemperature(checked: boolean) {
+  useDefaultTemperature.value = checked
+  if (!checked && temperatureInput.value.trim() === '') {
+    temperatureInput.value = String(defaultGenerationTemperature.value)
+  }
+  const check = validateGenerationParams()
+  generationError.value = check.ok ? null : check.message
+}
+
+function onSeedInput(value: string) {
+  seedInput.value = value
+  const check = validateGenerationParams()
+  generationError.value = check.ok ? null : check.message
+}
+
+watch(
+  () => store.config,
+  (cfg) => {
+    syncGenerationFields(cfg)
+  },
+  { immediate: true },
+)
+
 // Save
 async function save() {
-  await store.saveConfig()
-  saved.value = true
-  setTimeout(() => {
-    saved.value = false
-  }, 2500)
+  if (!store.config) return
+  saveError.value = null
+  const check = validateGenerationParams()
+  if (!check.ok) {
+    generationError.value = check.message
+    activeTab.value = 'routing'
+    return
+  }
+  generationError.value = null
+  const prevTemp = store.config.generation_temperature
+  const prevSeed = store.config.generation_seed
+  store.config.generation_temperature = check.temperature
+  store.config.generation_seed = check.seed
+  try {
+    await store.saveConfig()
+    syncGenerationFields(store.config)
+    saved.value = true
+    setTimeout(() => {
+      saved.value = false
+    }, 2500)
+  } catch (err: unknown) {
+    store.config.generation_temperature = prevTemp
+    store.config.generation_seed = prevSeed
+    const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+    let message: string | null = null
+    if (typeof detail === 'string' && detail.trim()) {
+      message = detail.trim()
+    } else if (Array.isArray(detail)) {
+      const msgs = detail
+        .map((item) =>
+          typeof item === 'object' && item !== null && 'msg' in item && typeof item.msg === 'string'
+            ? item.msg.trim()
+            : '',
+        )
+        .filter(Boolean)
+      if (msgs.length > 0) message = msgs.join('; ')
+    }
+    saveError.value = message ?? 'Could not save configuration. Check your values and try again.'
+  }
 }
 
 // Lifecycle
@@ -274,6 +399,13 @@ onMounted(async () => {
   ])
   availableModels.value = modelsRes.data.models
   defaultJudgeModel.value = defaultsRes?.data.judge_model ?? null
+  if (
+    typeof defaultsRes?.data.generation_temperature === 'number' &&
+    Number.isFinite(defaultsRes.data.generation_temperature)
+  ) {
+    defaultGenerationTemperature.value = defaultsRes.data.generation_temperature
+  }
+  syncGenerationFields(store.config)
   if (store.config?.active_profile_id) expandedProfile.value = store.config.active_profile_id
   if (store.config?.active_use_case_id) expandedUseCase.value = store.config.active_use_case_id
 })
@@ -292,6 +424,8 @@ onMounted(async () => {
         {{ store.saving ? 'saving...' : 'save' }}
       </button>
     </div>
+
+    <div v-if="saveError" class="save-error" role="alert">{{ saveError }}</div>
 
     <div class="tabs">
       <button
@@ -963,6 +1097,57 @@ onMounted(async () => {
               />
             </div>
           </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-header">
+            <div class="section-title">GENERATION PARAMETERS</div>
+            <div class="section-desc">
+              Applies to the models being evaluated, not to the judges. Also used by the benchmark.
+            </div>
+          </div>
+          <div class="generation-grid">
+            <div class="threshold-field">
+              <label class="field-label" for="generation-temperature"
+                >Temperature <span class="field-hint">(0 to 2, default 0)</span></label
+              >
+              <input
+                id="generation-temperature"
+                type="number"
+                :value="useDefaultTemperature ? '' : temperatureInput"
+                @input="onTemperatureInput(($event.target as HTMLInputElement).value)"
+                min="0"
+                max="2"
+                step="any"
+                class="field-input"
+                :disabled="useDefaultTemperature"
+                :placeholder="useDefaultTemperature ? 'Model default' : '0'"
+              />
+              <label class="generation-checkbox">
+                <input
+                  type="checkbox"
+                  :checked="useDefaultTemperature"
+                  @change="onToggleDefaultTemperature(($event.target as HTMLInputElement).checked)"
+                />
+                <span>Use the model's default</span>
+              </label>
+            </div>
+            <div class="threshold-field">
+              <label class="field-label" for="generation-seed"
+                >Seed <span class="field-hint">(optional integer; empty = unset)</span></label
+              >
+              <input
+                id="generation-seed"
+                type="text"
+                inputmode="numeric"
+                :value="seedInput"
+                @input="onSeedInput(($event.target as HTMLInputElement).value)"
+                class="field-input"
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+          <div v-if="generationError" class="field-error" role="alert">{{ generationError }}</div>
         </section>
       </template>
 
@@ -1725,6 +1910,37 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.generation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 280px));
+  gap: 16px;
+}
+.generation-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  margin-top: 4px;
+}
+.generation-checkbox input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.field-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.field-error,
+.save-error {
+  font-size: 12px;
+  color: var(--red, #ff5c5c);
+  background: rgba(255, 92, 92, 0.08);
+  border: 1px solid rgba(255, 92, 92, 0.3);
+  border-radius: 6px;
+  padding: 8px 12px;
 }
 
 /* Toast */
