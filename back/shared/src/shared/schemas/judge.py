@@ -90,7 +90,7 @@ class JudgeConfig(BaseModel):
     latency_threshold_ms: float | None = None
     score_threshold: float | None = None
     variance_threshold: float = 0.1
-    disagreement_method: Literal["sigma", "mad", "dissent"] = "mad"
+    disagreement_method: Literal["sigma", "mad", "dissent"] = "sigma"
     mad_threshold: float = Field(default=0.1, ge=0.0)
     dissent_min_judges: int = Field(default=2, ge=1)
     # Aggregates (Matrix, AUTO routing, SAS): mean over the last `score_window` evaluations

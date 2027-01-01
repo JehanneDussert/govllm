@@ -892,7 +892,7 @@ onMounted(async () => {
               <select v-model="store.config.disagreement_method" class="field-select">
                 <option value="mad">Scaled MAD (robust to single outlier)</option>
                 <option value="dissent">Dissent count (k judges per side)</option>
-                <option value="sigma">Variance σ (legacy)</option>
+                <option value="sigma">Variance σ (default)</option>
               </select>
             </div>
             <div class="threshold-field">

@@ -325,3 +325,11 @@ def test_dissent_falls_back_to_variance_when_the_panel_is_too_small_for_k():
     res = assess_disagreement(_panel(0.9, 0.9, 0.9, 0.1, 0.1, 0.1), cfg)
     assert res["disagreement_rule"] == "dissent"
     assert res["high_variance"] is True
+
+
+def test_default_rule_is_still_the_variance_threshold():
+    cfg = JudgeConfig(criteria=[])
+    assert cfg.disagreement_method == "sigma"
+    for scores in ((0.9, 0.9, 0.9, 0.9, 0.0), (0.9, 0.8, 0.75, 0.6), (0.9, 0.9, 0.1, 0.1)):
+        res = assess_disagreement(_panel(*scores), cfg)
+        assert res["high_variance"] is (res["sigma"] >= cfg.variance_threshold)
