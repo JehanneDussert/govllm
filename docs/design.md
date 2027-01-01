@@ -208,6 +208,8 @@ The scripts stop rather than mix two stacks in one file. Pinned versions, model 
 
 A judge is far from the others when its mean distance to their median reaches the square root of `variance_threshold` (about 0.32 by default). The session also says whether the panel is split (`split_panel`: look at the case) or whether one judge alone explains the high variance (`single_outlier`, with its name: look at that judge).
 
+**Generation sampling.** Gateway chat calls read `generation_temperature` (default `0.0`, nullable to leave the parameter unset for models that reject `temperature`) and optional `generation_seed` (default `null`) from the governance config in Redis. The values actually used for a call are returned on chat responses (and as `X-Generation-Temperature` / `X-Generation-Seed` streaming headers, using `default` when `null`), stored per entry in benchmark reference files, and recorded in Langfuse trace metadata only when supplied by the caller (explicit `null` for model default, omitted when unknown).
+
 **Shared schema layer.** All three microservices share `back/shared/src/shared/` for Pydantic schemas and config — single source of truth for data contracts.
 
 **Governance context injection.** The gateway reads the active profile and use case from Redis on every chat call and prepends a system message (`"Task type: X. Governance framework: Y."`) before passing messages to the model. The caller can override this by sending its own `system` message.

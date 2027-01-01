@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 from fastapi import APIRouter, HTTPException
-from shared.schemas.judge import JudgeConfig
+from shared.schemas.judge import (
+    DEFAULT_GENERATION_SEED,
+    DEFAULT_GENERATION_TEMPERATURE,
+    JudgeConfig,
+)
 from services.judge_config import (
     DEFAULT_JUDGE_MODEL,
     apply_profile,
@@ -39,7 +43,11 @@ async def get_config():
 @router.get("/judge/defaults")
 async def get_config_defaults() -> dict:
     """Versioned defaults, so clients can show when the saved config drifted from them."""
-    return {"judge_model": DEFAULT_JUDGE_MODEL}
+    return {
+        "judge_model": DEFAULT_JUDGE_MODEL,
+        "generation_temperature": DEFAULT_GENERATION_TEMPERATURE,
+        "generation_seed": DEFAULT_GENERATION_SEED,
+    }
 
 
 @router.put("/judge", response_model=JudgeConfig)

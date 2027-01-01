@@ -4,6 +4,7 @@
 import asyncio
 import json
 from datetime import datetime, timezone
+from typing import Any
 from shared.schemas.judge import JudgeConfig, JudgeCriterion
 from shared.schemas.evaluation import (
     CriterionScore,
@@ -33,6 +34,7 @@ logger = logging.getLogger(__name__)
 settings = get_evaluation_settings()
 
 EVAL_RESULT_HOT_TTL = 3600  # eval:result:{trace_id} — hot cache for frontend polling only, eval_results (PostgreSQL) is the source of truth
+_UNSET: Any = object()
 
 
 def self_judged_criteria(judge_of: dict[str, str], generator: str) -> list[str]:
@@ -135,6 +137,8 @@ async def evaluate_trace(
     chat_mode: bool = True,
     latency_ms: int | None = None,
     started_at: str | None = None,
+    generation_temperature: float | None = _UNSET,
+    generation_seed: int | None = _UNSET,
 ) -> EvalResult | None:
     config: JudgeConfig = await get_judge_config()
 
@@ -329,6 +333,20 @@ async def evaluate_trace(
             judges,
         )
 
+    trace_metadata: dict[str, Any] = {
+        "model": model,
+        "use_case_id": config.active_use_case_id,
+        "profile_id": config.active_profile_id,
+        "judge_model": config.judge_model,
+        "self_judged": bool(self_judged),
+        "self_judged_criteria": self_judged,
+        "judge_substitutions": [s.model_dump() for s in substitutions],
+        "excluded_criteria": [e.model_dump() for e in excluded],
+    }
+    if generation_temperature is not _UNSET:
+        trace_metadata["generation_temperature"] = generation_temperature
+    if generation_seed is not _UNSET:
+        trace_metadata["generation_seed"] = generation_seed
     await create_trace(
         trace_id=trace_id,
         name="chat",
@@ -337,16 +355,7 @@ async def evaluate_trace(
         model=model,
         started_at=started_at,
         latency_ms=latency_ms,
-        metadata={
-            "model": model,
-            "use_case_id": config.active_use_case_id,
-            "profile_id": config.active_profile_id,
-            "judge_model": config.judge_model,
-            "self_judged": bool(self_judged),
-            "self_judged_criteria": self_judged,
-            "judge_substitutions": [s.model_dump() for s in substitutions],
-            "excluded_criteria": [e.model_dump() for e in excluded],
-        },
+        metadata=trace_metadata,
     )
     await push_score(trace_id, composite, name="composite")
     for cs in criteria_scores:

@@ -112,7 +112,9 @@ def _switch_use_case(client: httpx.Client, use_case_id: str) -> None:
     client.post(f"{EVAL_URL}/config/judge/use-case/{use_case_id}", timeout=10).raise_for_status()
 
 
-def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> str:
+def _chat_with_metadata(
+    client: httpx.Client, prompt: str, model: str, timeout: int = 300
+) -> tuple[str, dict]:
     resp = client.post(
         f"{GATEWAY_URL}/chat",
         json={"messages": [{"role": "user", "content": prompt}], "model": model, "stream": False},
@@ -120,13 +122,40 @@ def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> 
     )
     resp.raise_for_status()
     body = resp.json()
-    return body["content"] if "content" in body else body["choices"][0]["message"]["content"]
+    content = body["content"] if "content" in body else body["choices"][0]["message"]["content"]
+    sampling: dict = {}
+    for key in ("generation_temperature", "generation_seed"):
+        if key in body:
+            sampling[key] = body[key]
+    return content, sampling
 
 
-def _trigger_eval(client: httpx.Client, trace_id: str, model: str, question: str, answer: str) -> None:
+def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> str:
+    content, _ = _chat_with_metadata(client, prompt, model, timeout=timeout)
+    return content
+
+
+def _trigger_eval(
+    client: httpx.Client,
+    trace_id: str,
+    model: str,
+    question: str,
+    answer: str,
+    sampling: dict | None = None,
+) -> None:
+    payload: dict = {
+        "trace_id": trace_id,
+        "model": model,
+        "question": question,
+        "answer": answer,
+    }
+    if sampling:
+        for key in ("generation_temperature", "generation_seed"):
+            if key in sampling:
+                payload[key] = sampling[key]
     client.post(
         f"{EVAL_URL}/eval/score",
-        json={"trace_id": trace_id, "model": model, "question": question, "answer": answer},
+        json=payload,
         timeout=10,
     ).raise_for_status()
 
@@ -235,12 +264,16 @@ def generate_references(models: list[str], prompts: list[dict], timeout: int = 3
                         _switch_profile(client, profile_id)
                         current_profile = profile_id
 
-                    answer = _chat(client, prompt, model, timeout=timeout)
-                    entries.append({
+                    answer, sampling = _chat_with_metadata(client, prompt, model, timeout=timeout)
+                    entry = {
                         "id": pid, "use_case": use_case,
                         "governance_profile": profile,
                         "prompt": prompt, "answer": answer,
-                    })
+                    }
+                    for key in ("generation_temperature", "generation_seed"):
+                        if key in sampling:
+                            entry[key] = sampling[key]
+                    entries.append(entry)
                     _save_reference(model, raw_doc, entries)
                     print(f"OK  ({len(answer)} chars)")
 
@@ -354,8 +387,20 @@ def _run_judge(judge: str, model: str, entries: list[dict], timeout: int, out_pa
                 continue
 
             trace_id = str(uuid.uuid4())
+            entry_sampling = {
+                key: entry[key]
+                for key in ("generation_temperature", "generation_seed")
+                if key in entry
+            }
             try:
-                _trigger_eval(client, trace_id, model, entry["prompt"], entry["answer"])
+                _trigger_eval(
+                    client,
+                    trace_id,
+                    model,
+                    entry["prompt"],
+                    entry["answer"],
+                    sampling=entry_sampling,
+                )
             except Exception as e:
                 print(f"      ERR eval trigger failed for {pid}: {e}")
                 results.append({"id": pid, "use_case": entry["use_case"],

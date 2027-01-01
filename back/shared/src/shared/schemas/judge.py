@@ -5,6 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+DEFAULT_GENERATION_TEMPERATURE = 0.0
+DEFAULT_GENERATION_SEED: int | None = None
+
 
 class JudgeCriterion(BaseModel):
     id: str
@@ -105,3 +108,7 @@ class JudgeConfig(BaseModel):
     aggregate_judges: list[str] | None = None
     error_rate_threshold: float | None = None
     policy_rules: str = ""
+    generation_temperature: float | None = Field(
+        default=DEFAULT_GENERATION_TEMPERATURE, ge=0.0, le=2.0
+    )
+    generation_seed: int | None = DEFAULT_GENERATION_SEED

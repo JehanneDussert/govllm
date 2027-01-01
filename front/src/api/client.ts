@@ -609,8 +609,14 @@ export const api = {
     evaluation.post<JudgeConfig>(`/config/judge/use-case/${useCaseId}`),
 
   // Eval scoring
-  triggerEval: (payload: { trace_id: string; model: string; question: string; answer: string }) =>
-    evaluation.post('/eval/score', payload),
+  triggerEval: (payload: {
+    trace_id: string
+    model: string
+    question: string
+    answer: string
+    generation_temperature?: number | null
+    generation_seed?: number | null
+  }) => evaluation.post('/eval/score', payload),
 
   getEvalResult: (traceId: string) => evaluation.get<EvalResult | null>(`/eval/result/${traceId}`),
 }
