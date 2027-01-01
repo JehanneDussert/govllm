@@ -20,5 +20,6 @@ class ChatResponse(BaseModel):
     content: str
     model: str
     latency_ms: float
+    trace_id: str | None = None  # Langfuse trace of this call
     generation_temperature: float | None = None
     generation_seed: int | None = None

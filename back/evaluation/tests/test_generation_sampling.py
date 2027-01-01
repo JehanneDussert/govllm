@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from fastapi import BackgroundTasks
 from jobs import eval_runner
 from shared.schemas.chat import ChatRequest, ChatResponse
 from shared.schemas.events import LLMEvent
@@ -204,7 +205,7 @@ def test_gateway_chat_uses_governance_config_sampling(monkeypatch):
             model="ollama/gemma3:4b",
             stream=False,
         )
-        resp = asyncio.run(chat_router.chat(req, settings=litellm_client.settings))
+        resp = asyncio.run(chat_router.chat(req, BackgroundTasks(), settings=litellm_client.settings))
         assert isinstance(resp, ChatResponse)
         assert calls[-1]["temperature"] == 0.25
         assert calls[-1]["seed"] == 7
@@ -246,7 +247,7 @@ def test_gateway_streaming_headers_and_cors_expose_sampling(monkeypatch):
             model="ollama/gemma3:4b",
             stream=True,
         )
-        resp = asyncio.run(chat_router.chat(req, settings=litellm_client.settings))
+        resp = asyncio.run(chat_router.chat(req, BackgroundTasks(), settings=litellm_client.settings))
         assert resp.headers["X-Generation-Temperature"] == "0.2"
         assert resp.headers["X-Generation-Seed"] == "11"
 
@@ -258,13 +259,12 @@ def test_gateway_streaming_headers_and_cors_expose_sampling(monkeypatch):
             return _R()
 
         monkeypatch.setattr(chat_router, "get_redis", _redis_with_nulls)
-        resp_default = asyncio.run(chat_router.chat(req, settings=litellm_client.settings))
+        resp_default = asyncio.run(chat_router.chat(req, BackgroundTasks(), settings=litellm_client.settings))
         assert resp_default.headers["X-Generation-Temperature"] == "default"
         assert resp_default.headers["X-Generation-Seed"] == "default"
 
 
 def test_evaluate_trace_records_only_caller_supplied_sampling(monkeypatch):
-    from fastapi import BackgroundTasks
     from routers import eval as eval_router
 
     recorded_metadata: list[dict] = []

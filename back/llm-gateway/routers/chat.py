@@ -153,7 +153,8 @@ async def chat(
 ):
     model = request.model or settings.default_model
     messages = [m.model_dump() for m in request.messages]
-    trace_id = request.session_id or str(uuid.uuid4())
+    # One trace per call: a session groups several calls (Langfuse sessionId)
+    trace_id = str(uuid.uuid4())
     lf_client = _get_langfuse_client(settings)
 
     cfg = await _load_judge_config()
@@ -205,6 +206,7 @@ async def chat(
                     _schedule_langfuse_task(
                         lf_client.record_generation(
                             trace_id=trace_id,
+                            session_id=request.session_id,
                             model=model,
                             messages=messages,
                             output="".join(content_parts),
@@ -238,6 +240,7 @@ async def chat(
         background_tasks.add_task(
             lf_client.record_generation,
             trace_id=trace_id,
+            session_id=request.session_id,
             model=result.get("model", model),
             messages=messages,
             output=result["content"],
@@ -261,4 +264,4 @@ async def chat(
     )
     await publish_event(event)
 
-    return ChatResponse(**result)
+    return ChatResponse(**result, trace_id=trace_id)

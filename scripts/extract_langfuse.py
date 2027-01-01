@@ -4,7 +4,8 @@
 """
 Extract latency and token data from Langfuse for all benchmark result entries.
 
-Reads:  docs/benchmark/results/*.json  (trace_id field per result entry)
+Reads:  docs/benchmark/results/*.json  (generation_trace_id per result entry: the trace of
+        the LLM call; older entries without it fall back to trace_id, the evaluation)
 Writes: docs/benchmark/analysis/latency_score.json
         docs/benchmark/analysis/latency_summary.json
 
@@ -92,12 +93,16 @@ def extract_usage(observations: list[dict]) -> dict[str, int | None]:
     prompt_tokens = completion_tokens = total_tokens = None
     for obs in observations:
         usage = obs.get("usage") or {}
-        if usage.get("promptTokens") is not None:
-            prompt_tokens = (prompt_tokens or 0) + usage["promptTokens"]
-        if usage.get("completionTokens") is not None:
-            completion_tokens = (completion_tokens or 0) + usage["completionTokens"]
-        if usage.get("totalTokens") is not None:
-            total_tokens = (total_tokens or 0) + usage["totalTokens"]
+        # Depending on the version, Langfuse names them input/output/total or *Tokens
+        prompt = usage.get("input", usage.get("promptTokens"))
+        completion = usage.get("output", usage.get("completionTokens"))
+        total = usage.get("total", usage.get("totalTokens"))
+        if prompt is not None:
+            prompt_tokens = (prompt_tokens or 0) + prompt
+        if completion is not None:
+            completion_tokens = (completion_tokens or 0) + completion
+        if total is not None:
+            total_tokens = (total_tokens or 0) + total
     return {
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
@@ -132,6 +137,7 @@ def load_results() -> list[dict]:
                 "score": entry.get("score"),
                 "status": entry.get("status"),
                 "trace_id": trace_id,
+                "generation_trace_id": entry.get("generation_trace_id"),
             })
     return rows
 
@@ -170,7 +176,7 @@ def main() -> None:
     print(f"Loaded {len(rows)} result entries from {RESULTS_DIR.name}/")
 
     # Deduplicate trace_ids to minimise Langfuse requests
-    unique_trace_ids = list(dict.fromkeys(r["trace_id"] for r in rows))
+    unique_trace_ids = list(dict.fromkeys(r["generation_trace_id"] or r["trace_id"] for r in rows))
     print(f"Fetching {len(unique_trace_ids)} unique traces from {host} ...")
 
     trace_cache: dict[str, dict] = {}
@@ -191,7 +197,7 @@ def main() -> None:
     # Join
     enriched: list[dict] = []
     for row in rows:
-        extra = trace_cache.get(row["trace_id"], {})
+        extra = trace_cache.get(row["generation_trace_id"] or row["trace_id"], {})
         enriched.append({**row, **extra})
 
     # Summary: group by (model, judge_model, use_case, governance_profile)

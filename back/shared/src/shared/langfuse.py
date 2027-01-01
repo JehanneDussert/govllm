@@ -186,7 +186,7 @@ class LangfuseClient:
         latency_ms: float | None = None,
         usage: dict | None = None,
         name: str = "chat",
-        generation_id: str | None = None,
+        session_id: str | None = None,
         metadata: dict | None = None,
     ) -> None:
         """Record a gateway LLM call as a Langfuse trace + generation (#19)."""
@@ -194,7 +194,7 @@ class LangfuseClient:
         end_ts = _compute_end_time(ts, latency_ms) if latency_ms is not None else ts
         last_input = messages[-1].get("content", "") if messages else ""
         gen_body: dict = {
-            "id": generation_id or f"{trace_id}-gen",
+            "id": f"{trace_id}-gen",
             "traceId": trace_id,
             "name": "llm-generation",
             "model": model,
@@ -209,19 +209,23 @@ class LangfuseClient:
         if metadata:
             gen_body["metadata"] = metadata
 
+        trace_body: dict = {
+            "id": trace_id,
+            "name": name,
+            "timestamp": ts,
+            "input": last_input,
+            "output": output,
+            "metadata": metadata or {},
+        }
+        if session_id:
+            trace_body["sessionId"] = session_id
+
         batch: list[dict] = [
             {
                 "type": "trace-create",
                 "id": str(_uuid.uuid4()),
                 "timestamp": ts,
-                "body": {
-                    "id": trace_id,
-                    "name": name,
-                    "timestamp": ts,
-                    "input": last_input,
-                    "output": output,
-                    "metadata": metadata or {},
-                },
+                "body": trace_body,
             },
             {
                 "type": "generation-create",

@@ -210,6 +210,11 @@ A judge is far from the others when its mean distance to their median reaches th
 
 **Generation sampling.** Gateway chat calls read `generation_temperature` (default `0.0`, nullable to leave the parameter unset for models that reject `temperature`) and optional `generation_seed` (default `null`) from the governance config in Redis. The values actually used for a call are returned on chat responses (and as `X-Generation-Temperature` / `X-Generation-Seed` streaming headers, using `default` when `null`), stored per entry in benchmark reference files, and recorded in Langfuse trace metadata only when supplied by the caller (explicit `null` for model default, omitted when unknown).
 
+**LLM call tracing.** The gateway records each `POST /chat` call in Langfuse as one trace with one generation: latency, token counts, input and output (`shared/langfuse.py::record_generation`). It runs in the background, so a Langfuse outage never blocks the chat, and it is off when the Langfuse host or keys are empty.
+- The trace id is returned as `trace_id`, or in the `X-Trace-Id` header when streaming. `session_id` groups calls and becomes the Langfuse session.
+- The Chat view scores an answer under the same trace id.
+- The benchmark keeps the id as `generation_trace_id`, because each judge's evaluation has its own trace. `scripts/extract_langfuse.py` uses it to join scores with latency and tokens.
+
 **Shared schema layer.** All three microservices share `back/shared/src/shared/` for Pydantic schemas and config — single source of truth for data contracts.
 
 **Governance context injection.** The gateway reads the active profile and use case from Redis on every chat call and prepends a system message (`"Task type: X. Governance framework: Y."`) before passing messages to the model. The caller can override this by sending its own `system` message.

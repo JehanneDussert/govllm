@@ -207,7 +207,8 @@ def test_non_streaming_chat_schedules_langfuse_in_background_tasks(monkeypatch):
     asyncio.run(bg())
     assert len(recorded_calls) == 1
     call = recorded_calls[0]
-    assert call["trace_id"] == "sess-non-stream"
+    assert call["trace_id"] == resp.trace_id
+    assert call["session_id"] == "sess-non-stream"
     assert call["model"] == "ollama/phi4-mini"
     assert call["output"] == "Bonjour"
     assert call["latency_ms"] == 123.4
@@ -217,6 +218,7 @@ def test_non_streaming_chat_schedules_langfuse_in_background_tasks(monkeypatch):
 def test_streaming_chat_preserves_sse_sets_trace_header_and_does_not_block(monkeypatch):
     chat_mod, fake_litellm = _load_gateway_chat_module(monkeypatch)
     gate = asyncio.Event()
+    trace_ids: list[str] = []
     recorded_calls: list[dict] = []
 
     async def _chunk_iter():
@@ -249,7 +251,7 @@ def test_streaming_chat_preserves_sse_sets_trace_header_and_does_not_block(monke
         )
         resp = await chat_mod.chat(req, bg, settings=_gateway_settings())
         assert resp.headers["X-Model"] == "ollama/phi4-mini"
-        assert resp.headers["X-Trace-Id"] == "sess-stream-19"
+        trace_ids.append(resp.headers["X-Trace-Id"])
 
         frames = []
         async for frame in resp.body_iterator:
@@ -267,7 +269,8 @@ def test_streaming_chat_preserves_sse_sets_trace_header_and_does_not_block(monke
     asyncio.run(_run())
     assert len(recorded_calls) == 1
     call = recorded_calls[0]
-    assert call["trace_id"] == "sess-stream-19"
+    assert call["trace_id"] == trace_ids[0]
+    assert call["session_id"] == "sess-stream-19"
     assert call["output"] == "Hello"
     assert call["usage"] == {"prompt_tokens": 4, "completion_tokens": 2, "total_tokens": 6}
     assert call["latency_ms"] >= 0
@@ -329,3 +332,115 @@ def test_streaming_chat_failure_before_first_chunk_skips_langfuse(monkeypatch):
     asyncio.run(_run())
     assert recorded_calls == []
 
+
+def test_two_calls_of_a_session_keep_their_own_trace_and_generation(monkeypatch):
+    chat_mod, fake_litellm = _load_gateway_chat_module(monkeypatch)
+    batches: list[list[dict]] = []
+
+    class _CaptureClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, **kwargs):
+            batches.append(kwargs["json"]["batch"])
+
+    async def _fake_chat_completion(messages, model, stream=True, **_kwargs):
+        return {"content": "ok", "model": model, "usage": {}, "latency_ms": 1.0}
+
+    fake_litellm.chat_completion = _fake_chat_completion
+    monkeypatch.setattr(httpx, "AsyncClient", _CaptureClient)
+
+    returned = []
+    for question in ("first", "second"):
+        bg = BackgroundTasks()
+        req = ChatRequest(
+            messages=[ChatMessage(role="user", content=question)],
+            model="ollama/phi4-mini",
+            session_id="same-session",
+        )
+        returned.append(asyncio.run(chat_mod.chat(req, bg, settings=_gateway_settings())).trace_id)
+        asyncio.run(bg())
+
+    traces = [b[0]["body"] for b in batches]
+    generations = [b[1]["body"] for b in batches]
+    assert [t["id"] for t in traces] == returned
+    assert len({g["id"] for g in generations}) == 2
+    assert {t["sessionId"] for t in traces} == {"same-session"}
+
+
+def test_only_streaming_requests_ask_for_usage(monkeypatch):
+    monkeypatch.setattr("shared.config.get_gateway_settings", lambda: _gateway_settings())
+    path = REPO_ROOT / "back" / "llm-gateway" / "services" / "litellm_client.py"
+    spec = importlib.util.spec_from_file_location("gateway_litellm_test_mod", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    payloads: list[dict] = []
+
+    async def _full(payload, headers):
+        payloads.append(payload)
+
+    monkeypatch.setattr(module, "_full_completion", _full)
+    monkeypatch.setattr(module, "_stream_completion", lambda payload, headers: payloads.append(payload))
+    for stream in (True, False):
+        asyncio.run(module.chat_completion([{"role": "user", "content": "q"}], "m", stream=stream))
+    assert payloads[0]["stream_options"] == {"include_usage": True}
+    assert "stream_options" not in payloads[1]
+
+
+def _load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_benchmark_results_keep_the_generation_trace_for_extraction(monkeypatch, tmp_path):
+    bench, extract = _load_script("run_full_benchmark"), _load_script("extract_langfuse")
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"content": "a", "trace_id": "gen-1"}
+
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, json=None, timeout=None):
+            return _Resp()
+
+    answer, recorded = bench._chat_with_metadata(_Client(), "q", "m")
+    assert (answer, recorded) == ("a", {"generation_trace_id": "gen-1"})
+
+    base = {"use_case": "general", "governance_profile": "p", "prompt": "q", "answer": "a"}
+    monkeypatch.setattr(bench.httpx, "Client", _Client)
+    monkeypatch.setattr(bench, "_inference_stack", lambda *a, **k: None)
+    monkeypatch.setattr(bench, "_poll_result", lambda *a, **k: {"composite_score": 0.9})
+    entries = [{"id": "new", **base, **recorded}, {"id": "old", **base}]
+    bench._run_judge("judge", "m", entries, 1, tmp_path / "m_judge.json")
+
+    monkeypatch.setattr(extract, "RESULTS_DIR", tmp_path)
+    new, old = extract.load_results()
+    assert new["generation_trace_id"] == "gen-1"
+    assert new["trace_id"] != "gen-1"  # the evaluation has its own trace
+    assert old["generation_trace_id"] is None
+
+
+def test_extract_usage_reads_both_langfuse_namings():
+    extract = _load_script("extract_langfuse")
+    expected = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
+    assert extract.extract_usage([{"usage": {"input": 3, "output": 2, "total": 5}}]) == expected
+    assert extract.extract_usage(
+        [{"usage": {"promptTokens": 3, "completionTokens": 2, "totalTokens": 5}}]
+    ) == expected
