@@ -870,7 +870,9 @@ onMounted(async () => {
             <div class="threshold-field">
               <label class="field-label"
                 >Variance threshold ε
-                <span class="field-hint">— σ ≥ ε flags for human review</span></label
+                <span class="field-hint"
+                  >— used by the σ rule, and by every rule below 4 judges</span
+                ></label
               >
               <input
                 type="number"
@@ -880,6 +882,49 @@ onMounted(async () => {
                 min="0"
                 max="1"
                 step="0.01"
+              />
+            </div>
+            <div class="threshold-field">
+              <label class="field-label"
+                >Disagreement rule
+                <span class="field-hint">(escalation method for Arena sessions)</span></label
+              >
+              <select v-model="store.config.disagreement_method" class="field-select">
+                <option value="mad">Scaled MAD (robust to single outlier)</option>
+                <option value="dissent">Dissent count (k judges per side)</option>
+                <option value="sigma">Variance σ (default)</option>
+              </select>
+            </div>
+            <div class="threshold-field">
+              <label class="field-label"
+                >MAD threshold
+                <span class="field-hint"
+                  >(the MAD rule also escalates when 2 judges or more are far from the others)</span
+                ></label
+              >
+              <input
+                type="number"
+                v-model.number="store.config.mad_threshold"
+                class="field-input"
+                placeholder="0.1"
+                min="0"
+                max="1"
+                step="0.01"
+              />
+            </div>
+            <div class="threshold-field">
+              <label class="field-label"
+                >Dissent min judges
+                <span class="field-hint">(minimum judges on each side of cutoff)</span></label
+              >
+              <input
+                type="number"
+                v-model.number="store.config.dissent_min_judges"
+                class="field-input"
+                placeholder="2"
+                min="1"
+                max="20"
+                step="1"
               />
             </div>
             <div class="threshold-field">

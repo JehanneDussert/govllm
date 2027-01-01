@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2025-2026 Jehanne Dussert <https://www.linkedin.com/in/jehanne-dussert>
 # SPDX-License-Identifier: EUPL-1.2
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 DEFAULT_GENERATION_TEMPERATURE = 0.0
@@ -88,6 +90,9 @@ class JudgeConfig(BaseModel):
     latency_threshold_ms: float | None = None
     score_threshold: float | None = None
     variance_threshold: float = 0.1
+    disagreement_method: Literal["sigma", "mad", "dissent"] = "sigma"
+    mad_threshold: float = Field(default=0.1, ge=0.0)
+    dissent_min_judges: int = Field(default=2, ge=1)
     # Aggregates (Matrix, AUTO routing, SAS): mean over the last `score_window` evaluations
     # per (model, use case), self-judged results excluded. A count, not an age, so an idle
     # period never empties the aggregates. Larger = more stable, slower to react.
