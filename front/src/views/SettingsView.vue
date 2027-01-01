@@ -870,7 +870,9 @@ onMounted(async () => {
             <div class="threshold-field">
               <label class="field-label"
                 >Variance threshold ε
-                <span class="field-hint">— σ ≥ ε flags for human review</span></label
+                <span class="field-hint"
+                  >— used by the σ rule, and by every rule below 4 judges</span
+                ></label
               >
               <input
                 type="number"
@@ -896,7 +898,9 @@ onMounted(async () => {
             <div class="threshold-field">
               <label class="field-label"
                 >MAD threshold
-                <span class="field-hint">(scaled MAD &gt;= threshold escalates)</span></label
+                <span class="field-hint"
+                  >(the MAD rule also escalates when 2 judges or more are far from the others)</span
+                ></label
               >
               <input
                 type="number"

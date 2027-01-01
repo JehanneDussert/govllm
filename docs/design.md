@@ -201,6 +201,13 @@ A different `judge_model` saved in Redis (for example left over by a benchmark r
 
 The scripts stop rather than mix two stacks in one file. Pinned versions, model digests, and the backup and restore of the model files: [docs/inference_stack.md](inference_stack.md).
 
+**Arena disagreement.** An Arena session is flagged for human review by one of three rules, chosen in Settings (`disagreement_method`, `services/arena.py::assess_disagreement`):
+- `mad` (default): the scaled median absolute deviation reaches `mad_threshold`, or at least two judges are far from the others;
+- `dissent`: at least `dissent_min_judges` judges on each side of the score threshold;
+- `sigma`: the variance between judges reaches `variance_threshold`. This rule also applies, whatever the setting, when there are too few judges for a majority: fewer than 4, or fewer than twice `dissent_min_judges` with `dissent`.
+
+A judge is far from the others when its mean distance to their median reaches the square root of `variance_threshold` (about 0.32 by default). The session also says whether the panel is split (`split_panel`: look at the case) or whether one judge alone explains the high variance (`single_outlier`, with its name: look at that judge).
+
 **Shared schema layer.** All three microservices share `back/shared/src/shared/` for Pydantic schemas and config — single source of truth for data contracts.
 
 **Governance context injection.** The gateway reads the active profile and use case from Redis on every chat call and prepends a system message (`"Task type: X. Governance framework: Y."`) before passing messages to the model. The caller can override this by sending its own `system` message.

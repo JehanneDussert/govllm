@@ -61,6 +61,7 @@ class ArenaSession(BaseModel):
     high_variance: bool = False  # escalation flag under configured disagreement_method
     disagreement_kind: str = "none"  # none | split_panel | single_outlier
     outlier_judge: str | None = None
+    disagreement_rule: str | None = None  # rule applied: sigma | mad | dissent
     user_vote: str | None
     created_at: datetime
     judges: list[ArenaJudge] = []
@@ -78,6 +79,7 @@ class ArenaRunResponse(BaseModel):
     high_variance: bool = False  # escalation flag under configured disagreement_method
     disagreement_kind: str = "none"  # none | split_panel | single_outlier
     outlier_judge: str | None = None
+    disagreement_rule: str | None = None  # rule applied: sigma | mad | dissent
     judges: list[ArenaJudge]
     # Pre-computed for the frontend
     criteria_labels: dict[str, str]  # criterion_id → label

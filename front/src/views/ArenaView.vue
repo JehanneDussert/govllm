@@ -67,6 +67,8 @@ const availableModels = ref<string[]>([])
 const judgeShells = ref<JudgeShell[]>([])
 const sigma = ref<number | null>(null)
 const highVariance = ref(false)
+const disagreementRule = ref<string | null>(null)
+const outlierJudge = ref<string | null>(null)
 const sessionId = ref<string | null>(null)
 const criteriaLabels = ref<Record<string, string>>({})
 const loading = ref(false)
@@ -246,6 +248,8 @@ async function runArena() {
   judgeShells.value = []
   sigma.value = null
   highVariance.value = false
+  disagreementRule.value = null
+  outlierJudge.value = null
   sessionId.value = null
   criteriaLabels.value = {}
   votedFor.value = null
@@ -278,6 +282,8 @@ async function runArena() {
         } else if (event.type === 'complete') {
           sigma.value = event.sigma as number | null
           highVariance.value = !!event.high_variance
+          disagreementRule.value = (event.disagreement_rule as string | null) ?? null
+          outlierJudge.value = (event.outlier_judge as string | null) ?? null
           sessionId.value = event.session_id as string
           criteriaLabels.value = event.criteria_labels as Record<string, string>
           sessionDone.value = true
@@ -1141,13 +1147,17 @@ onUnmounted(() => {
             </div>
           </div>
           <div v-if="highVariance" class="high-variance-banner">
-            ⚠ High variance — human review recommended (σ ≥ ε)
+            ⚠ {{ outlierJudge ? 'High variance' : 'Split panel' }} — human review recommended
+            <template v-if="disagreementRule">(rule: {{ disagreementRule }})</template>
           </div>
-          <div class="sigma-explanation" v-if="sigma !== null">
-            <template v-if="sigma <= 0.03">
+          <div v-if="outlierJudge" class="sigma-explanation">
+            One judge is far from the others: {{ outlierJudge }}. Check this judge before the case.
+          </div>
+          <div class="sigma-explanation" v-else-if="sigma !== null">
+            <template v-if="sigma <= 0.03 && !highVariance">
               All judges agree — this response is evaluated consistently across regulatory criteria.
             </template>
-            <template v-else-if="sigma <= 0.08">
+            <template v-else-if="sigma <= 0.08 && !highVariance">
               The judges show moderate disagreement — this is a regulatory grey zone worth human
               review.
             </template>

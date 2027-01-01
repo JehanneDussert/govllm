@@ -124,6 +124,7 @@ export interface ArenaRunResponse {
   high_variance: boolean
   disagreement_kind?: 'none' | 'split_panel' | 'single_outlier'
   outlier_judge?: string | null
+  disagreement_rule?: 'sigma' | 'mad' | 'dissent' | null // rule applied to this session
   judges: ArenaJudge[]
   criteria_labels: Record<string, string>
 }
@@ -138,6 +139,7 @@ export interface ArenaSession {
   high_variance: boolean
   disagreement_kind?: 'none' | 'split_panel' | 'single_outlier'
   outlier_judge?: string | null
+  disagreement_rule?: 'sigma' | 'mad' | 'dissent' | null // rule applied to this session
   user_vote: string | null
   created_at: string
   judges: ArenaJudge[]

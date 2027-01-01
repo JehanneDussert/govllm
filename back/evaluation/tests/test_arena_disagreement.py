@@ -5,6 +5,8 @@
 
 import uuid
 
+import pytest
+
 from db.models import ArenaCriterionScore, ArenaJudge
 from services.arena import assess_disagreement
 from shared.schemas.judge import JudgeConfig
@@ -130,9 +132,10 @@ def test_legacy_sigma_mode_preserves_original_escalation():
 def test_mad_judge_centred_removes_per_judge_offset():
     # Judges agree once their per-judge baseline means are subtracted.
     judges = [
-        _judge("ollama/strict", {"transparency": 0.4}),
-        _judge("ollama/mid", {"transparency": 0.6}),
-        _judge("ollama/lenient", {"transparency": 0.8}),
+        _judge("ollama/strict", {"transparency": 0.3}),
+        _judge("ollama/mid-low", {"transparency": 0.5}),
+        _judge("ollama/mid-high", {"transparency": 0.7}),
+        _judge("ollama/lenient", {"transparency": 0.9}),
     ]
     cfg = JudgeConfig(criteria=[], disagreement_method="mad", mad_threshold=0.1)
 
@@ -140,7 +143,12 @@ def test_mad_judge_centred_removes_per_judge_offset():
     assert raw_res["mad"] is not None and raw_res["mad"] > 0.2
     assert raw_res["high_variance"] is True
 
-    means = {"ollama/strict": 0.4, "ollama/mid": 0.6, "ollama/lenient": 0.8}
+    means = {
+        "ollama/strict": 0.3,
+        "ollama/mid-low": 0.5,
+        "ollama/mid-high": 0.7,
+        "ollama/lenient": 0.9,
+    }
     centred_res = assess_disagreement(judges, cfg, judge_means=means)
     assert centred_res["mad"] == 0.0
     assert centred_res["high_variance"] is False
@@ -279,3 +287,41 @@ def test_list_sessions_high_variance_post_filters_without_premature_sql_limit(mo
     assert len(result) == 1
     assert result[0].session_id == s_split
     assert result[0].disagreement_kind == "split_panel"
+
+
+def _panel(*scores: float) -> list[ArenaJudge]:
+    return [_judge(f"ollama/j{i}", {"transparency": s}) for i, s in enumerate(scores)]
+
+
+@pytest.mark.parametrize("n_low", [2, 3])
+@pytest.mark.parametrize("method", ["mad", "dissent", "sigma"])
+def test_minority_of_several_judges_is_a_split_panel(method, n_low):
+    # 6 vs 2 and 5 vs 3: MAD is 0, but several judges disagree with the others.
+    judges = _panel(*[0.9] * (8 - n_low), *[0.1] * n_low)
+    res = assess_disagreement(judges, JudgeConfig(criteria=[], disagreement_method=method))
+    assert res["mad"] == 0.0
+    assert res["high_variance"] is True
+    assert res["disagreement_kind"] == "split_panel"
+    assert res["outlier_judge"] is None
+
+
+@pytest.mark.parametrize("method", ["mad", "dissent", "sigma"])
+@pytest.mark.parametrize(
+    "scores, escalated", [((0.9, 0.75), False), ((0.9, 0.1), True), ((0.1, 0.9), True)]
+)
+def test_two_judges_keep_the_variance_rule_and_name_no_outlier(method, scores, escalated):
+    res = assess_disagreement(
+        _panel(*scores), JudgeConfig(criteria=[], disagreement_method=method)
+    )
+    assert res["disagreement_rule"] == "sigma"
+    assert res["high_variance"] is escalated
+    assert res["disagreement_kind"] == ("split_panel" if escalated else "none")
+    assert res["outlier_judge"] is None
+
+
+def test_dissent_falls_back_to_variance_when_the_panel_is_too_small_for_k():
+    cfg = JudgeConfig(criteria=[], disagreement_method="dissent", dissent_min_judges=3)
+    assert assess_disagreement(_panel(0.9, 0.9, 0.9, 0.1, 0.1), cfg)["disagreement_rule"] == "sigma"
+    res = assess_disagreement(_panel(0.9, 0.9, 0.9, 0.1, 0.1, 0.1), cfg)
+    assert res["disagreement_rule"] == "dissent"
+    assert res["high_variance"] is True

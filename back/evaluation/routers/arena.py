@@ -149,6 +149,7 @@ async def list_sessions(
                     high_variance=assessment["high_variance"],
                     disagreement_kind=assessment["disagreement_kind"],
                     outlier_judge=assessment["outlier_judge"],
+                    disagreement_rule=assessment["disagreement_rule"],
                     user_vote=row["user_vote"],
                     created_at=row["created_at"],
                     judges=judges,

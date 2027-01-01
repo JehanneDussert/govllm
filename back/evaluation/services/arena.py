@@ -6,6 +6,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator
+from math import sqrt
 from statistics import median, variance
 
 from shared.schemas.judge import JudgeConfig, JudgeCriterion
@@ -174,10 +175,17 @@ def _has_dissent_split(
     return False
 
 
-def _find_outlier_judge(
+# Below this number of judges there is no clear majority to deviate from: the
+# disagreement rule stays the variance threshold.
+MIN_JUDGES_FOR_MAJORITY = 4
+
+
+def _far_judges(
     judges: list[ArenaJudge],
+    min_distance: float,
     judge_means: dict[str, float] | None = None,
-) -> str | None:
+) -> list[str]:
+    """Judges whose mean distance to the per-criterion medians is at least min_distance."""
     by_criterion: dict[str, list[float]] = {}
     for judge in judges:
         offset = judge_means.get(judge.model_name, 0.0) if judge_means else 0.0
@@ -190,10 +198,7 @@ def _find_outlier_judge(
         for cid, scores in by_criterion.items()
         if len(scores) >= 2
     }
-    if not medians:
-        return None
-    best_model: str | None = None
-    best_dist = -1.0
+    far: list[str] = []
     for judge in judges:
         offset = judge_means.get(judge.model_name, 0.0) if judge_means else 0.0
         dists = [
@@ -201,13 +206,9 @@ def _find_outlier_judge(
             for s in judge.scores
             if s.criterion_id in medians
         ]
-        if not dists:
-            continue
-        mean_dist = sum(dists) / len(dists)
-        if mean_dist > best_dist:
-            best_dist = mean_dist
-            best_model = judge.model_name
-    return best_model
+        if dists and sum(dists) / len(dists) >= min_distance:
+            far.append(judge.model_name)
+    return far
 
 
 def assess_disagreement(
@@ -216,45 +217,53 @@ def assess_disagreement(
     sigma: float | None = None,
     judge_means: dict[str, float] | None = None,
 ) -> dict:
-    """Classify inter-judge disagreement into none, split_panel, or single_outlier (#41)."""
+    """Classify inter-judge disagreement into none, split_panel, or single_outlier (#41).
+
+    - split_panel: the case is escalated, several judges disagree with the others.
+    - single_outlier: the variance is high because of exactly one judge. Escalated
+      only by the "sigma" rule.
+
+    "sigma" is a variance, so a judge is far from the others when its distance to
+    their median reaches the square root of variance_threshold.
+    """
     eff_sigma = sigma if sigma is not None else _compute_sigma(judges)
     mad = _compute_mad(judges, judge_means=judge_means)
     cutoff = config.score_threshold if config.score_threshold is not None else 0.5
 
     sigma_high = eff_sigma is not None and eff_sigma >= config.variance_threshold
-    if config.disagreement_method == "sigma":
-        is_split = sigma_high
-    elif config.disagreement_method == "dissent":
-        is_split = _has_dissent_split(judges, config.dissent_min_judges, cutoff)
-    else:
-        is_split = mad is not None and mad >= config.mad_threshold
+    far_distance = sqrt(max(config.variance_threshold, 0.0))
+    far = _far_judges(judges, far_distance, judge_means=judge_means)
 
-    if config.disagreement_method == "sigma":
-        if sigma_high and mad is not None and mad < config.mad_threshold:
-            kind = "single_outlier"
-            outlier_judge = _find_outlier_judge(judges, judge_means=judge_means)
-        elif sigma_high:
-            kind = "split_panel"
-            outlier_judge = None
-        else:
-            kind = "none"
-            outlier_judge = None
-    elif is_split:
-        kind = "split_panel"
-        outlier_judge = None
-    elif sigma_high:
-        kind = "single_outlier"
-        outlier_judge = _find_outlier_judge(judges, judge_means=judge_means)
+    method = config.disagreement_method
+    min_judges = MIN_JUDGES_FOR_MAJORITY
+    if method == "dissent":
+        min_judges = max(min_judges, 2 * config.dissent_min_judges)
+    if sum(1 for j in judges if j.scores) < min_judges:
+        method = "sigma"
+
+    if method == "sigma":
+        escalate = sigma_high
+    elif method == "dissent":
+        escalate = _has_dissent_split(judges, config.dissent_min_judges, cutoff)
     else:
-        kind = "none"
-        outlier_judge = None
+        # MAD alone is 0 when the dissenting judges are a minority (5 vs 3, 6 vs 2)
+        escalate = len(far) >= 2 or (mad is not None and mad >= config.mad_threshold)
+
+    kind = "none"
+    outlier_judge = None
+    if sigma_high and len(far) == 1 and (method == "sigma" or not escalate):
+        kind = "single_outlier"
+        outlier_judge = far[0]
+    elif escalate:
+        kind = "split_panel"
 
     return {
         "sigma": eff_sigma,
         "mad": mad,
-        "high_variance": is_split,
+        "high_variance": escalate,
         "disagreement_kind": kind,
         "outlier_judge": outlier_judge,
+        "disagreement_rule": method,
     }
 
 
@@ -423,6 +432,7 @@ async def run_arena(request: ArenaRunRequest) -> ArenaRunResponse:
         high_variance=high_variance,
         disagreement_kind=assessment["disagreement_kind"],
         outlier_judge=assessment["outlier_judge"],
+        disagreement_rule=assessment["disagreement_rule"],
         judges=judges,
         criteria_labels=criteria_labels,
     )
@@ -554,6 +564,7 @@ async def run_arena_stream(
             "high_variance": high_variance,
             "disagreement_kind": assessment["disagreement_kind"],
             "outlier_judge": assessment["outlier_judge"],
+            "disagreement_rule": assessment["disagreement_rule"],
             "criteria_labels": {c.id: c.label for c in active_criteria},
         }
     )
