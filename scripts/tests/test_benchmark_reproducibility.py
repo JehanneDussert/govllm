@@ -12,6 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SUMMARY_ALL = REPO / "docs" / "benchmark" / "analysis" / "summary_all.json"
 ANALYZE_SCRIPT = REPO / "scripts" / "analyze_benchmark.py"
+# Exclude timestamps and analysis_7 (seeded bootstrap, excluded per #18).
 IGNORED_TOP_KEYS = {"generated_at", "analysis_7_self_preference_formal"}
 
 
@@ -50,7 +51,7 @@ def diff_summaries(committed: dict, generated: dict) -> str:
 
 
 def test_summary_all_is_reproducible(tmp_path: Path) -> None:
-    subprocess.run(
+    proc = subprocess.run(
         [
             sys.executable,
             str(ANALYZE_SCRIPT),
@@ -60,10 +61,12 @@ def test_summary_all_is_reproducible(tmp_path: Path) -> None:
             str(tmp_path),
         ],
         cwd=REPO,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
+        timeout=120,
     )
+    assert proc.returncode == 0, f"analyze_benchmark.py failed ({proc.returncode}):\n{proc.stdout}{proc.stderr}"
 
     committed = json.loads(SUMMARY_ALL.read_text(encoding="utf-8"))
     generated = json.loads((tmp_path / "summary_all.json").read_text(encoding="utf-8"))
