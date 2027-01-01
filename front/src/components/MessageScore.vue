@@ -14,6 +14,8 @@ const props = defineProps<{
   model: string
   question: string
   answer: string
+  generationTemperature?: number | null
+  generationSeed?: number | null
 }>()
 
 const judgeStore = useJudgeStore()
@@ -39,12 +41,19 @@ async function triggerAndPoll() {
   } catch {}
 
   try {
-    await api.triggerEval({
+    const payload: Parameters<typeof api.triggerEval>[0] = {
       trace_id: props.traceId,
       model: props.model,
       question: props.question,
       answer: props.answer,
-    })
+    }
+    if (props.generationTemperature !== undefined) {
+      payload.generation_temperature = props.generationTemperature
+    }
+    if (props.generationSeed !== undefined) {
+      payload.generation_seed = props.generationSeed
+    }
+    await api.triggerEval(payload)
   } catch {
     state.value = 'error'
     return

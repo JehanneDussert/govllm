@@ -3,6 +3,7 @@
 
 import json
 import logging
+import math
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
@@ -42,13 +43,27 @@ def _generation_sampling(cfg: dict | None) -> tuple[float | None, int | None]:
         temperature: float | None = DEFAULT_GENERATION_TEMPERATURE
     else:
         raw_temp = cfg["generation_temperature"]
-        temperature = float(raw_temp) if isinstance(raw_temp, (int, float)) else None
-    raw_seed = cfg.get("generation_seed")
-    seed = (
-        int(raw_seed)
-        if isinstance(raw_seed, int) and not isinstance(raw_seed, bool)
-        else DEFAULT_GENERATION_SEED
-    )
+        if raw_temp is None:
+            temperature = None
+        elif (
+            isinstance(raw_temp, (int, float))
+            and not isinstance(raw_temp, bool)
+            and math.isfinite(raw_temp)
+            and 0.0 <= float(raw_temp) <= 2.0
+        ):
+            temperature = float(raw_temp)
+        else:
+            temperature = DEFAULT_GENERATION_TEMPERATURE
+    if "generation_seed" not in cfg:
+        seed: int | None = DEFAULT_GENERATION_SEED
+    else:
+        raw_seed = cfg["generation_seed"]
+        if raw_seed is None:
+            seed = None
+        elif isinstance(raw_seed, int) and not isinstance(raw_seed, bool):
+            seed = int(raw_seed)
+        else:
+            seed = DEFAULT_GENERATION_SEED
     return temperature, seed
 
 
@@ -119,11 +134,13 @@ async def chat(
                 yield f"data: {chunk}"
             yield "data: [DONE]"
 
-        headers = {"X-Model": model}
-        if temperature is not None:
-            headers["X-Generation-Temperature"] = str(temperature)
-        if seed is not None:
-            headers["X-Generation-Seed"] = str(seed)
+        headers = {
+            "X-Model": model,
+            "X-Generation-Temperature": (
+                "default" if temperature is None else str(temperature)
+            ),
+            "X-Generation-Seed": "default" if seed is None else str(seed),
+        }
         return StreamingResponse(
             event_generator(),
             media_type="text/event-stream",

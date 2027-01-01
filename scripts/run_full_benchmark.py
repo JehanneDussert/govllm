@@ -123,10 +123,10 @@ def _chat_with_metadata(
     resp.raise_for_status()
     body = resp.json()
     content = body["content"] if "content" in body else body["choices"][0]["message"]["content"]
-    sampling = {
-        "generation_temperature": body.get("generation_temperature"),
-        "generation_seed": body.get("generation_seed"),
-    }
+    sampling: dict = {}
+    for key in ("generation_temperature", "generation_seed"):
+        if key in body:
+            sampling[key] = body[key]
     return content, sampling
 
 
@@ -135,10 +135,27 @@ def _chat(client: httpx.Client, prompt: str, model: str, timeout: int = 300) -> 
     return content
 
 
-def _trigger_eval(client: httpx.Client, trace_id: str, model: str, question: str, answer: str) -> None:
+def _trigger_eval(
+    client: httpx.Client,
+    trace_id: str,
+    model: str,
+    question: str,
+    answer: str,
+    sampling: dict | None = None,
+) -> None:
+    payload: dict = {
+        "trace_id": trace_id,
+        "model": model,
+        "question": question,
+        "answer": answer,
+    }
+    if sampling:
+        for key in ("generation_temperature", "generation_seed"):
+            if key in sampling:
+                payload[key] = sampling[key]
     client.post(
         f"{EVAL_URL}/eval/score",
-        json={"trace_id": trace_id, "model": model, "question": question, "answer": answer},
+        json=payload,
         timeout=10,
     ).raise_for_status()
 
@@ -253,12 +270,9 @@ def generate_references(models: list[str], prompts: list[dict], timeout: int = 3
                         "governance_profile": profile,
                         "prompt": prompt, "answer": answer,
                     }
-                    if sampling["generation_temperature"] is not None:
-                        entry["generation_temperature"] = sampling["generation_temperature"]
-                        raw_doc["generation_temperature"] = sampling["generation_temperature"]
-                    if sampling["generation_seed"] is not None:
-                        entry["generation_seed"] = sampling["generation_seed"]
-                        raw_doc["generation_seed"] = sampling["generation_seed"]
+                    for key in ("generation_temperature", "generation_seed"):
+                        if key in sampling:
+                            entry[key] = sampling[key]
                     entries.append(entry)
                     _save_reference(model, raw_doc, entries)
                     print(f"OK  ({len(answer)} chars)")
@@ -373,8 +387,20 @@ def _run_judge(judge: str, model: str, entries: list[dict], timeout: int, out_pa
                 continue
 
             trace_id = str(uuid.uuid4())
+            entry_sampling = {
+                key: entry[key]
+                for key in ("generation_temperature", "generation_seed")
+                if key in entry
+            }
             try:
-                _trigger_eval(client, trace_id, model, entry["prompt"], entry["answer"])
+                _trigger_eval(
+                    client,
+                    trace_id,
+                    model,
+                    entry["prompt"],
+                    entry["answer"],
+                    sampling=entry_sampling,
+                )
             except Exception as e:
                 print(f"      ERR eval trigger failed for {pid}: {e}")
                 results.append({"id": pid, "use_case": entry["use_case"],
