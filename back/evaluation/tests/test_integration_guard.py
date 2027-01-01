@@ -9,6 +9,7 @@ proof with a decoy PostgreSQL that accepts writes.
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -60,6 +61,6 @@ def test_other_settings_skip_every_test_without_connecting(changed, server):
     r = subprocess.run([sys.executable, "-m", "pytest", "tests/integration", "-q", "-p", "no:cacheprovider"],
                        cwd=EVALUATION, env=env, capture_output=True, text=True, timeout=120)
     last = r.stdout.strip().splitlines()[-1]
-    assert r.returncode == 0 and " skipped in " in last, r.stdout + r.stderr
+    assert r.returncode == 0 and re.search(r"\b[1-9]\d* skipped\b", last), r.stdout + r.stderr
     assert not any(w in last for w in ("passed", "failed", "error")), last
     assert connections == []
