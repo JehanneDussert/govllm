@@ -162,12 +162,15 @@ def main():
     parser.add_argument("--models", default="all",
                         help=f"'all', a set from models.json {sorted(SETS)}, or comma-separated slugs")
     parser.add_argument("--bootstrap", type=int, default=10000)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR,
+                        help="directory where the summary JSON is written")
     args = parser.parse_args()
 
     selected = select(args.models)
     out_name = "summary.json" if args.models == "paper" else f"summary_{args.models.replace(',', '_')}.json"
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir = args.output_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
     entries, n_files = load_all_results(set(selected))
     prompt_meta = load_prompt_meta()
 
@@ -378,7 +381,7 @@ def main():
         "analysis_7_self_preference_formal": analysis_7,
     }
 
-    out = OUTPUT_DIR / out_name
+    out = out_dir / out_name
     with open(out, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
 
