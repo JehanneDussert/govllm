@@ -12,3 +12,5 @@ class LLMEvent(BaseModel):
     latency_ms: float
     usage: dict = {}
     timestamp: str
+    generation_temperature: float | None = None
+    generation_seed: int | None = None

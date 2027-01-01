@@ -11,6 +11,19 @@ export interface ChatMessage extends Message {
   traceId?: string
   question?: string // original input to the judge
   model?: string // model used for this response
+  generationTemperature?: number | null
+  generationSeed?: number | null
+}
+
+function parseSamplingHeader(raw: string | null, integer = false): number | null | undefined {
+  if (raw === null) return undefined
+  const trimmed = raw.trim()
+  if (trimmed === '') return undefined
+  if (trimmed === 'default') return null
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed)) return undefined
+  if (integer && !Number.isInteger(parsed)) return undefined
+  return parsed
 }
 
 export const useChatStore = defineStore('chat', () => {
@@ -48,9 +61,20 @@ export const useChatStore = defineStore('chat', () => {
         }),
       })
 
-      // Retrieves the trace_id from the headers, if available
+      // Retrieves the trace_id and sampling headers, if available
       const traceId = response.headers.get('x-trace-id') ?? crypto.randomUUID()
-      messages.value[assistantIndex]!.traceId = traceId
+      const targetMsg = messages.value[assistantIndex]!
+      targetMsg.traceId = traceId
+      const generationTemperature = parseSamplingHeader(
+        response.headers.get('x-generation-temperature'),
+      )
+      if (generationTemperature !== undefined) {
+        targetMsg.generationTemperature = generationTemperature
+      }
+      const generationSeed = parseSamplingHeader(response.headers.get('x-generation-seed'), true)
+      if (generationSeed !== undefined) {
+        targetMsg.generationSeed = generationSeed
+      }
 
       const reader = response.body!.getReader()
       const decoder = new TextDecoder()

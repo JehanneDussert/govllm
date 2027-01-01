@@ -30,6 +30,12 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[
+        "X-Model",
+        "X-Trace-Id",
+        "X-Generation-Temperature",
+        "X-Generation-Seed",
+    ],
 )
 
 app.include_router(chat_router)
