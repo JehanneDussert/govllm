@@ -209,7 +209,7 @@ async def call_judge_for_criteria(
         context_system_prompt=context_system_prompt,
     )
     latency_ms = int((time.monotonic() - t0) * 1000)
-    logger.info(f"[arena] RAW {judge_model}: {result.raw_response}")
+    logger.debug("[arena] RAW %s: %s", judge_model, result.raw_response)
     fallbacks = [(s.criterion_id, s.parse_fallback) for s in result.scores if s.parse_fallback]
     if fallbacks:
         logger.warning(f"[arena] flag not usable — model={judge_model} {fallbacks}")

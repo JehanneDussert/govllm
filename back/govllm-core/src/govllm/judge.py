@@ -271,7 +271,7 @@ class Judge:
                               raw or f"<call error: {resp.error}>", STATUS_CALL_ERROR)
             latency_ms = int((time.monotonic() - t0) * 1000)
             raw = resp.content or ""
-            logger.info("raw response (attempt %d) — model=%s raw=%r", attempt, self.model, raw)
+            logger.debug("raw response (attempt %d) — model=%s raw=%r", attempt, self.model, raw)
             parsed = extract_checklist_json(raw)
             if parsed is None:
                 logger.warning("no JSON (attempt %d) — model=%s", attempt, self.model)

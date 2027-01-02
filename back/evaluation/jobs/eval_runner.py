@@ -189,18 +189,18 @@ async def evaluate_trace(
             calibration_notes=cal or None,
         )
         raw = await call_judge_score(prompt, judge_model, extra_system)
-        logger.info(f"[eval] RAW {judge_model}: {raw!r}")
+        logger.debug("[eval] RAW %s: %r", judge_model, raw)
         parsed = extract_json(raw) if raw else None
         if parsed is None:
             raw2 = await call_judge_score(prompt, judge_model, extra_system)
-            logger.info(f"[eval] RAW retry {judge_model}: {raw2!r}")
+            logger.debug("[eval] RAW retry %s: %r", judge_model, raw2)
             if raw2:
                 parsed = extract_json(raw2)
         ids = [c.id for c in judge_criteria]
         if parsed is None:
             logger.warning(
-                f"[eval] JSON parse failed — judge={judge_model} model={model} "
-                f"raw={(raw or '')[:200]!r}"
+                "[eval] JSON parse failed after 2 attempts — judge=%s model=%s lengths=(%d, %d)",
+                judge_model, model, len(raw or ""), len(raw2 or ""),
             )
             reason = REASON_NO_JSON if (raw or raw2) else REASON_CALL_FAILED
             return [], excluded_all(ids, reason)
