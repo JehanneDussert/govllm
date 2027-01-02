@@ -338,9 +338,10 @@ async function loadCorpus() {
   try {
     const res = await api.groundtruthCorpus()
     corpusCases.value = res.data
-    if (res.data.length && !corpusCriterion.value) {
-      corpusCriterion.value = res.data[0].criterion
-      selectedCaseId.value = res.data[0].id
+    const firstCase = res.data[0]
+    if (firstCase && !corpusCriterion.value) {
+      corpusCriterion.value = firstCase.criterion
+      selectedCaseId.value = firstCase.id
     }
   } catch {
   } finally {
@@ -497,6 +498,7 @@ const validityQuestions = computed(() =>
 )
 
 interface PivotCell {
+  criterion: string
   mean_rate: number
   total_samples: number
 }
@@ -515,11 +517,10 @@ const validityPivot = computed(() => {
 
   const map: Record<string, Record<string, { rates: number[]; samples: number }>> = {}
   for (const e of entries) {
-    if (!map[e.judge_model]) map[e.judge_model] = {}
-    if (!map[e.judge_model][e.criterion])
-      map[e.judge_model][e.criterion] = { rates: [], samples: 0 }
-    map[e.judge_model][e.criterion].rates.push(e.agreement_rate)
-    map[e.judge_model][e.criterion].samples += e.sample_size
+    const byCriterion = (map[e.judge_model] ??= {})
+    const bucket = (byCriterion[e.criterion] ??= { rates: [], samples: 0 })
+    bucket.rates.push(e.agreement_rate)
+    bucket.samples += e.sample_size
   }
   const rows = judges.map((judge) => {
     const allRates = criteria.flatMap((c) => map[judge]?.[c]?.rates ?? [])
@@ -531,6 +532,7 @@ const validityPivot = computed(() => {
         const cell = map[judge]?.[crit]
         if (!cell?.rates.length) return null as PivotCell | null
         return {
+          criterion: crit,
           mean_rate: cell.rates.reduce((a, b) => a + b, 0) / cell.rates.length,
           total_samples: cell.samples,
         } as PivotCell
@@ -1510,15 +1512,12 @@ onUnmounted(() => {
                           :title="
                             cell ? `n=${cell.total_samples} — click to drill down` : 'No data'
                           "
-                          @click="
-                            cell !== null &&
-                            openValidityDrawer(row.judge, validityPivot.criteria[ci])
-                          "
+                          @click="cell !== null && openValidityDrawer(row.judge, cell.criterion)"
                         >
                           <span v-if="cell !== null">
                             {{ (cell.mean_rate * 100).toFixed(0) }}%
                             <span
-                              v-if="bestJudgePerCriterion[validityPivot.criteria[ci]] === row.judge"
+                              v-if="bestJudgePerCriterion[cell.criterion] === row.judge"
                               class="best-crown"
                               title="Best judge for this criterion"
                               >★</span

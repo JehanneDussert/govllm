@@ -131,7 +131,7 @@ fail() { cat "$OUT"; echo "GUARD FAILURE: $1" >&2; exit 1; }
 # 1. Settings of a real deployment: every test is skipped
 run_tests "$DECOY_NET" -e "ARENA_DB_URL=postgresql://itest:$PASSWORD@langfuse-db:5433/langfuse" \
   -e GOVLLM_DB_SCHEMA=govllm -- tests/integration > "$OUT" 2>&1 || fail "real settings: expected skips only"
-grep -qE '^[0-9]+ skipped in' "$OUT" || fail "real settings: expected skips only"
+grep -qE '^[1-9][0-9]* skipped(, [0-9]+ warnings?)? in' "$OUT" || fail "real settings: expected skips only"
 # 2. Test settings, but the server behind them is another one: the run aborts (exit code 3)
 code=0; run_tests "$DECOY_NET" -- tests/integration > "$OUT" 2>&1 || code=$?
 [ "$code" = 3 ] && grep -q 'ABORT: connection is not the throwaway test instance' "$OUT" \
