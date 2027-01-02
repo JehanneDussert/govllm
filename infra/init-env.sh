@@ -22,9 +22,30 @@ fi
 [ -f "$example" ] || stop "infra/.env.example is missing. Download GovLLM again."
 
 # A database keeps the password of its first start: new passwords would lock it.
+# So Docker must answer before anything is created.
+command -v docker >/dev/null 2>&1 ||
+  stop "Docker is not installed. Install Docker Desktop, start it, then try again." \
+    "Nothing was created."
+volumes="$(mktemp)"
+tmp="$target.$$.tmp"
+trap 'rm -f "$volumes" "$tmp"' EXIT
+trap 'exit 130' INT TERM
+docker volume ls -q >"$volumes" 2>/dev/null &
+pid=$!
+left="${GOVLLM_DOCKER_TIMEOUT:-30}" # seconds; a starting Docker can hang without an answer
+while kill -0 "$pid" 2>/dev/null; do
+  if [ "$left" -le 0 ]; then
+    kill "$pid" 2>/dev/null || true
+    break
+  fi
+  left=$((left - 1))
+  sleep 1
+done
+wait "$pid" 2>/dev/null ||
+  stop "Docker is not answering. Start Docker Desktop, wait until it is ready, then try again." \
+    "Nothing was created."
 volume="${COMPOSE_PROJECT_NAME:-infra}_langfuse_db_data"
-if command -v docker >/dev/null 2>&1 &&
-  docker volume ls -q 2>/dev/null | tr -d '\r' | grep -Fqx "$volume"; then
+if tr -d '\r' <"$volumes" | grep -Fqx "$volume"; then
   stop "GovLLM data already exists on this computer, but infra/.env is missing." \
     "Put your old infra/.env back, then try again. New passwords would not open this data." \
     "Nothing was changed."
@@ -38,9 +59,6 @@ secret() { # 32 random hexadecimal characters
 litellm="$(secret)"; db="$(secret)"; public="$(secret)"; private="$(secret)"
 nextauth="$(secret)"; salt="$(secret)"; login="$(secret)"; grafana="$(secret)"
 
-tmp="$target.$$.tmp"
-trap 'rm -f "$tmp"' EXIT
-trap 'exit 130' INT TERM
 replaced=0
 while IFS= read -r line || [ -n "$line" ]; do
   replaced=$((replaced + 1))

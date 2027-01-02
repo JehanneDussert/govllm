@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -48,9 +49,14 @@ def run(command, infra, volumes=(), **env):
     names = infra.parent / "volumes.txt"
     names.write_text("".join(f"{v}\n" for v in volumes), encoding="utf-8")
     docker = fake / "docker"
-    docker.write_text('#!/bin/sh\ncat "$FAKE_VOLUMES"\n', encoding="utf-8", newline="\n")
+    docker.write_text('#!/bin/sh\n[ "$FAKE_DOCKER" = hang ] && exec sleep 20\n'
+                      '[ "$FAKE_DOCKER" = closed ] && { echo "cannot connect" >&2; exit 1; }\n'
+                      'cat "$FAKE_VOLUMES"\n', encoding="utf-8", newline="\n")
     docker.chmod(0o755)
-    (fake / "docker.cmd").write_text('@type "%FAKE_VOLUMES%"\r\n', encoding="utf-8", newline="")
+    (fake / "docker.cmd").write_text(
+        '@if "%FAKE_DOCKER%"=="hang" ping -n 20 127.0.0.1 >nul\r\n'
+        '@if "%FAKE_DOCKER%"=="closed" (echo cannot connect 1>&2 & exit /b 1)\r\n'
+        '@type "%FAKE_VOLUMES%"\r\n', encoding="utf-8", newline="")
     base = {k: v for k, v in os.environ.items() if k != "COMPOSE_PROJECT_NAME"}
     return subprocess.run(
         command, cwd=infra, capture_output=True, text=True, timeout=60,
@@ -114,6 +120,40 @@ def test_stops_when_data_exists_without_settings(command, infra):
     assert not (infra / ".env").exists()
     done = run(command, infra, volumes=["infra_langfuse_db_data"], COMPOSE_PROJECT_NAME="other")
     assert done.returncode == 0, done.stderr
+
+
+@script
+@pytest.mark.parametrize("state", ["closed", "hang"])
+def test_stops_when_docker_does_not_answer(command, infra, state):
+    """Existing data cannot be seen then: new passwords could lock it."""
+    started = time.monotonic()
+    done = run(command, infra, volumes=["infra_langfuse_db_data"], FAKE_DOCKER=state,
+               GOVLLM_DOCKER_TIMEOUT="2")
+    assert done.returncode == 1 and "Start Docker Desktop" in done.stderr
+    assert "Nothing was created" in done.stderr and "cannot connect" not in done.stderr
+    assert not (infra / ".env").exists() and not list(infra.glob("*.tmp"))
+    assert time.monotonic() - started < 15
+    # the settings already there are enough: no need for Docker
+    (infra / ".env").write_bytes(b"MINE=1\n")
+    assert run(command, infra, FAKE_DOCKER=state).returncode == 0
+
+
+@script
+def test_stops_when_docker_is_not_installed(command, infra, tmp_path):
+    if os.name == "nt":
+        kept = [d for d in os.environ["PATH"].split(os.pathsep)
+                if d and not any((Path(d) / f"docker{x}").exists() for x in ("", ".exe", ".cmd"))]
+        path = os.pathsep.join(kept)
+    else:
+        tools = tmp_path / "tools"  # docker shares /usr/bin with everything else
+        tools.mkdir()
+        for name in ("dirname", "mktemp", "rm", "cat", "tr", "grep", "od", "sleep"):
+            (tools / name).symlink_to(shutil.which(name))
+        path = str(tools)
+    done = subprocess.run(command, cwd=infra, capture_output=True, text=True, timeout=60,
+                          env={**os.environ, "PATH": path})
+    assert done.returncode == 1 and "Docker is not installed" in done.stderr
+    assert not (infra / ".env").exists()
 
 
 @script

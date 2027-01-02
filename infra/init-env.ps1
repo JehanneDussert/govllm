@@ -25,19 +25,47 @@ if (-not (Test-Path -LiteralPath $example)) {
 }
 
 # A database keeps the password of its first start: new passwords would lock it.
-$project = if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { 'infra' }
-if (Get-Command docker -ErrorAction SilentlyContinue) {
-    $volumes = @()
-    try {
-        $ErrorActionPreference = 'Continue' # Docker closed: its message is not an error here
-        $volumes = @(& docker volume ls -q 2>$null)
-    } catch { } finally { $ErrorActionPreference = 'Stop' }
-    if ($volumes -contains "${project}_langfuse_db_data") {
-        Stop-WithMessage @(
-            'GovLLM data already exists on this computer, but infra/.env is missing.',
-            'Put your old infra/.env back, then try again. New passwords would not open this data.',
-            'Nothing was changed.')
+# So Docker must answer before anything is created.
+$docker = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $docker) {
+    Stop-WithMessage @(
+        'Docker is not installed. Install Docker Desktop, start it, then try again.',
+        'Nothing was created.')
+}
+$seconds = if ($env:GOVLLM_DOCKER_TIMEOUT) { [int]$env:GOVLLM_DOCKER_TIMEOUT } else { 30 }
+$out = [IO.Path]::GetTempFileName()
+$err = [IO.Path]::GetTempFileName()
+$answered = $false
+$volumes = @()
+try {
+    $p = Start-Process -FilePath $docker.Source -ArgumentList 'volume', 'ls', '-q' -PassThru `
+        -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $p.Handle # without it, Windows PowerShell 5.1 loses the exit code
+    if ($p.WaitForExit($seconds * 1000)) { # a starting Docker can hang without an answer
+        $answered = $p.ExitCode -eq 0
+        $volumes = @([IO.File]::ReadAllLines($out) | ForEach-Object { $_.Trim() })
+    } else {
+        # with its children: one left alive would keep this window open
+        if ($PSVersionTable.PSVersion.Major -ge 6) { $p.Kill($true) }
+        else { $null = & taskkill.exe /PID $p.Id /T /F 2>&1 }
     }
+} catch {
+    $answered = $false
+} finally {
+    Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+}
+if (-not $answered) {
+    Stop-WithMessage @(
+        'Docker is not answering. Start Docker Desktop, wait until it is ready, then try again.',
+        'Nothing was created.')
+}
+$project = if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { 'infra' }
+if ($volumes -contains "${project}_langfuse_db_data") {
+    Stop-WithMessage @(
+        'GovLLM data already exists on this computer, but infra/.env is missing.',
+        'Put your old infra/.env back, then try again. New passwords would not open this data.',
+        'Nothing was changed.')
 }
 
 function New-Secret { # 32 random hexadecimal characters
