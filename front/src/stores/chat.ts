@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Message } from '@/api/client'
+import { createSseParser } from '@/utils/sse'
 
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:8001'
 
@@ -78,27 +79,42 @@ export const useChatStore = defineStore('chat', () => {
 
       const reader = response.body!.getReader()
       const decoder = new TextDecoder()
+      const parser = createSseParser()
+
+      const handleEvent = (data: string) => {
+        if (data === '[DONE]') return
+        try {
+          const parsed = JSON.parse(data)
+          const delta = parsed.choices?.[0]?.delta?.content ?? ''
+          if (delta) {
+            messages.value[assistantIndex]!.content += delta
+            tokenCount++
+            const elapsed = (Date.now() - startTime) / 1000
+            tokensPerSecond.value = Math.round(tokenCount / elapsed)
+          }
+        } catch (err) {
+          console.error('Failed to parse SSE chat event:', err, `(${data.length} chars)`)
+        }
+      }
 
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
-
-        const chunk = decoder.decode(value)
-        const lines = chunk.split('\n').filter((l) => l.startsWith('data: '))
-
-        for (const line of lines) {
-          const data = line.slice(6)
-          if (data === '[DONE]') continue
-          try {
-            const parsed = JSON.parse(data)
-            const delta = parsed.choices?.[0]?.delta?.content ?? ''
-            if (delta) {
-              messages.value[assistantIndex]!.content += delta
-              tokenCount++
-              const elapsed = (Date.now() - startTime) / 1000
-              tokensPerSecond.value = Math.round(tokenCount / elapsed)
+        if (done) {
+          const trailing = decoder.decode()
+          if (trailing) {
+            for (const event of parser.push(trailing)) {
+              handleEvent(event)
             }
-          } catch {}
+          }
+          for (const event of parser.flush()) {
+            handleEvent(event)
+          }
+          break
+        }
+
+        const chunk = decoder.decode(value, { stream: true })
+        for (const event of parser.push(chunk)) {
+          handleEvent(event)
         }
       }
     } finally {

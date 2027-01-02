@@ -258,7 +258,8 @@ def test_streaming_chat_preserves_sse_sets_trace_header_and_does_not_block(monke
             frames.append(frame)
 
         assert frames[0].startswith("data: ")
-        assert frames[-1] == "data: [DONE]"
+        assert all(frame.endswith("\n\n") for frame in frames)
+        assert frames[-1] == "data: [DONE]\n\n"
         # Stream finished without waiting on the blocked Langfuse task.
         assert recorded_calls == []
 
@@ -274,6 +275,45 @@ def test_streaming_chat_preserves_sse_sets_trace_header_and_does_not_block(monke
     assert call["output"] == "Hello"
     assert call["usage"] == {"prompt_tokens": 4, "completion_tokens": 2, "total_tokens": 6}
     assert call["latency_ms"] >= 0
+
+
+def test_streaming_chat_separates_sse_events_with_blank_lines(monkeypatch):
+    chat_mod, fake_litellm = _load_gateway_chat_module(monkeypatch)
+
+    async def _chunk_iter():
+        yield json.dumps({"choices": [{"delta": {"content": "Bon"}}]})
+        yield json.dumps({"choices": [{"delta": {"content": "jour"}}]})
+
+    async def _fake_chat_completion(messages, model, stream=True, **_kwargs):
+        assert stream is True
+        return _chunk_iter()
+
+    fake_litellm.chat_completion = _fake_chat_completion
+
+    async def _run():
+        bg = BackgroundTasks()
+        req = ChatRequest(
+            messages=[ChatMessage(role="user", content="Say bonjour")],
+            model="ollama/phi4-mini",
+            stream=True,
+        )
+        settings = _gateway_settings(
+            langfuse_host=None, langfuse_public_key=None, langfuse_secret_key=None
+        )
+        resp = await chat_mod.chat(req, bg, settings=settings)
+
+        chunks = []
+        async for frame in resp.body_iterator:
+            chunks.append(frame)
+        return "".join(chunks)
+
+    wire = asyncio.run(_run())
+    assert wire.endswith("\n\n")
+    events = [event for event in wire.split("\n\n") if event]
+    assert len(events) == 3
+    assert events[-1] == "data: [DONE]"
+    payloads = [json.loads(event.removeprefix("data: ")) for event in events[:-1]]
+    assert "".join(p["choices"][0]["delta"]["content"] for p in payloads) == "Bonjour"
 
 
 def test_gateway_skips_langfuse_when_unconfigured(monkeypatch):

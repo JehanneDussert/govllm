@@ -197,9 +197,9 @@ async def chat(
                                 usage = parsed["usage"]
                     except json.JSONDecodeError:
                         pass
-                    yield f"data: {chunk}"
+                    yield f"data: {chunk}\n\n"
                 completed = True
-                yield "data: [DONE]"
+                yield "data: [DONE]\n\n"
             finally:
                 if lf_client is not None and (completed or received_chunk):
                     latency_ms = round((time.monotonic() - start) * 1000, 2)
