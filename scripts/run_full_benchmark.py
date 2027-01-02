@@ -127,6 +127,9 @@ def _chat_with_metadata(
     for key in ("generation_temperature", "generation_seed"):
         if key in body:
             sampling[key] = body[key]
+    # Trace of the generation (latency, tokens), apart from the trace of each evaluation
+    if body.get("trace_id"):
+        sampling["generation_trace_id"] = body["trace_id"]
     return content, sampling
 
 
@@ -206,6 +209,13 @@ def _inference_stack(client: httpx.Client, models: list[str]) -> dict | None:
         return None
 
 
+def _stamp(result: dict, entry: dict, stack: dict | None) -> None:
+    """Add to a result what ran: the inference stack and the trace of the generation."""
+    result["inference_stack"] = stack
+    if entry.get("generation_trace_id"):
+        result["generation_trace_id"] = entry["generation_trace_id"]
+
+
 def _write_results(path: Path, results: list[dict], model: str, judge: str, timeout: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # Every distinct stack seen in this file (one expected: see _run_judge)
@@ -270,9 +280,7 @@ def generate_references(models: list[str], prompts: list[dict], timeout: int = 3
                         "governance_profile": profile,
                         "prompt": prompt, "answer": answer,
                     }
-                    for key in ("generation_temperature", "generation_seed"):
-                        if key in sampling:
-                            entry[key] = sampling[key]
+                    entry.update(sampling)
                     entries.append(entry)
                     _save_reference(model, raw_doc, entries)
                     print(f"OK  ({len(answer)} chars)")
@@ -382,7 +390,7 @@ def _run_judge(judge: str, model: str, entries: list[dict], timeout: int, out_pa
                                  "governance_profile": entry["governance_profile"],
                                  "score": None, "status": f"CONFIG_ERROR: {e}",
                                  "prompt": entry["prompt"], "answer": entry["answer"], "eval": None})
-                results[-1]["inference_stack"] = stack
+                _stamp(results[-1], entry, stack)
                 _write_results(partial_path, results, model, judge, timeout)
                 continue
 
@@ -408,7 +416,7 @@ def _run_judge(judge: str, model: str, entries: list[dict], timeout: int, out_pa
                                  "score": None, "status": f"EVAL_TRIGGER_ERROR: {e}",
                                  "trace_id": trace_id, "prompt": entry["prompt"],
                                  "answer": entry["answer"], "eval": None})
-                results[-1]["inference_stack"] = stack
+                _stamp(results[-1], entry, stack)
                 _write_results(partial_path, results, model, judge, timeout)
                 continue
 
@@ -428,7 +436,7 @@ def _run_judge(judge: str, model: str, entries: list[dict], timeout: int, out_pa
                                  "prompt": entry["prompt"], "answer": entry["answer"],
                                  "eval": eval_result})
 
-            results[-1]["inference_stack"] = stack
+            _stamp(results[-1], entry, stack)
             _write_results(partial_path, results, model, judge, timeout)
 
     _write_results(out_path, results, model, judge, timeout)

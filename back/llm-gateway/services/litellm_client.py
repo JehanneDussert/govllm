@@ -38,6 +38,8 @@ async def chat_completion(
         "Content-Type": "application/json",
     }
     if stream:
+        # Token counts are sent in the last chunk only on request
+        payload["stream_options"] = {"include_usage": True}
         return _stream_completion(payload, headers)
     return await _full_completion(payload, headers)
 
