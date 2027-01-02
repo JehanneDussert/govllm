@@ -147,14 +147,16 @@ Scripts: `scripts/analyze_benchmark.py` → `summary.json`; `scripts/judge_relia
 
 ### 8-model extension (provisional)
 
-The analysis scripts read their model list from [`models.json`](models.json) (slug, Ollama id, family, nominal and reported size, color) through `scripts/model_registry.py`. Nothing is hardcoded any more. `--models paper` reproduces the arXiv v1 outputs above unchanged; the default `--models all` writes `*_all.json` / `*_all.png` alongside them:
+The analysis scripts read their model list from [`models.json`](models.json) (slug, Ollama id, family, nominal and reported size, color) through `scripts/model_registry.py`. Nothing is hardcoded any more. `--models paper` selects the 4 models of arXiv v1; the default `--models all` writes `*_all.json` / `*_all.png` alongside them:
 
 ```bash
 python scripts/analyze_benchmark.py                                # -> analysis/summary_all.json
-python scripts/analyze_benchmark.py --models paper                 # -> analysis/summary.json (paper, unchanged)
+python scripts/analyze_benchmark.py --models paper --output-dir /tmp/paper   # -> /tmp/paper/summary.json (see below)
 python scripts/generate_figures.py --summary docs/benchmark/analysis/summary_all.json   # -> figures/*_all.png
 python scripts/judge_reliability.py --models all                   # -> analysis/judge_reliability_all.json
 ```
+
+**`summary.json` is frozen** as published with arXiv v1; do not overwrite it. Regenerating it today gives different values by difficulty, because the difficulty of prompt `sum_06` was later changed from `medium-hard` to `medium`; a few means also differ by 0.0001 (floating-point rounding). CI checks analyses 1 to 6 of `summary_all.json` instead (`scripts/tests/test_benchmark_reproducibility.py`).
 
 **Formal self-preference** (`analysis_7_self_preference_formal`, `scripts/self_preference.py`). The SPR of §5.2 is computed per prompt (the judge ranks its own output first; ties share the credit) and compared with how often judges from *other families* rank that same output first. A score-level difference-in-differences controls for both output quality and judge severity. Bootstrap over the 48 prompts; since each measure is tested for every judge, we report Bonferroni-adjusted CIs and Holm-adjusted p across judges. The legacy `self_preference_rate.spr` (model-level, no test) is kept only for reproducibility.
 

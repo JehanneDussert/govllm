@@ -19,6 +19,9 @@ Models come from docs/benchmark/models.json (see scripts/model_registry.py).
 Usage:
     python scripts/analyze_benchmark.py                 # all registered models -> summary_all.json
     python scripts/analyze_benchmark.py --models paper  # the 4 models of arXiv v1 -> summary.json
+
+summary.json is frozen as published with arXiv v1: use --output-dir with --models paper
+(see docs/benchmark/README.md).
 """
 
 import argparse
@@ -40,9 +43,18 @@ BASELINE_USE_CASES = {"general", "summarization"}
 SPECIALIZED_USE_CASES = {"translation", "code", "administrative_writing", "analysis"}
 
 
+def _sum(values) -> float:
+    """Plain left-to-right addition. Since Python 3.12, sum() corrects float rounding errors,
+    which changes the last digit of some published means."""
+    total = 0.0
+    for x in values:
+        total += x
+    return total
+
+
 def _mean(values: list) -> float | None:
     v = [x for x in values if x is not None]
-    return sum(v) / len(v) if v else None
+    return _sum(v) / len(v) if v else None
 
 
 def _stdev(values: list) -> float | None:
@@ -50,7 +62,7 @@ def _stdev(values: list) -> float | None:
     if len(v) < 2:
         return None
     m = _mean(v)
-    return math.sqrt(sum((x - m) ** 2 for x in v) / (len(v) - 1))
+    return math.sqrt(_sum((x - m) ** 2 for x in v) / (len(v) - 1))
 
 
 def _pearson(xs: list, ys: list) -> float | None:
@@ -59,8 +71,8 @@ def _pearson(xs: list, ys: list) -> float | None:
         return None
     mx = _mean([p[0] for p in pairs])
     my = _mean([p[1] for p in pairs])
-    num = sum((x - mx) * (y - my) for x, y in pairs)
-    den = math.sqrt(sum((x - mx) ** 2 for x, _ in pairs) * sum((y - my) ** 2 for _, y in pairs))
+    num = _sum((x - mx) * (y - my) for x, y in pairs)
+    den = math.sqrt(_sum((x - mx) ** 2 for x, _ in pairs) * _sum((y - my) ** 2 for _, y in pairs))
     return round(num / den, 4) if den else None
 
 

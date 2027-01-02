@@ -47,7 +47,10 @@ def diff_summaries(committed: dict, generated: dict) -> str:
             lineterm="",
         )
     )
-    return f"{diff}\n\nRegenerate with: python scripts/analyze_benchmark.py"
+    return (
+        f"{diff}\n\nA published number changed. Find the cause first (data, script or Python version). "
+        "Do not regenerate summary_all.json just to make this test pass."
+    )
 
 
 def test_summary_all_is_reproducible(tmp_path: Path) -> None:
@@ -92,4 +95,4 @@ def test_perturbed_summary_reports_readable_diff() -> None:
     assert "--- committed/summary_all.json" in diff
     assert "+++ generated/summary_all.json" in diff
     assert "pearson_size_vs_score" in diff
-    assert "python scripts/analyze_benchmark.py" in diff
+    assert "Find the cause first" in diff
