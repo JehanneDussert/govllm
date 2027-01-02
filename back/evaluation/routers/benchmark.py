@@ -15,12 +15,13 @@ def _compute_stats(model: str, traces: list[dict]) -> dict:
         return {
             "model": model,
             "sample_size": 0,
-            "avg_latency_ms": 0,
+            "avg_latency_ms": None,
             "error_rate": 0,
             "avg_tokens": 0,
             "avg_eval_score": None,
         }
-    latencies = [t.get("latency") or 0 for t in model_traces]
+    # Langfuse gives seconds; a trace with no timed observation has None or 0: not measured
+    latencies_ms = [t["latency"] * 1000 for t in model_traces if t.get("latency")]
     scores = [t["eval_score"] for t in model_traces if t.get("eval_score") is not None]
     errors = [t for t in model_traces if t.get("level") == "ERROR"]
     tokens = [
@@ -31,7 +32,7 @@ def _compute_stats(model: str, traces: list[dict]) -> dict:
     return {
         "model": model,
         "sample_size": len(model_traces),
-        "avg_latency_ms": round(mean(latencies), 1) if latencies else 0,
+        "avg_latency_ms": round(mean(latencies_ms), 1) if latencies_ms else None,
         "avg_eval_score": round(mean(scores), 3) if scores else None,
         "error_rate": round(len(errors) / len(model_traces), 4),
         "avg_tokens": round(mean(tokens), 1) if tokens else 0,
@@ -45,7 +46,10 @@ def _pick_winner(models_stats: list[dict]) -> str | None:
     with_scores = [m for m in eligible if m["avg_eval_score"] is not None]
     if with_scores:
         return max(with_scores, key=lambda m: m["avg_eval_score"])["model"]
-    return min(eligible, key=lambda m: m["avg_latency_ms"])["model"]
+    with_latency = [m for m in eligible if m["avg_latency_ms"] is not None]
+    if not with_latency:
+        return None
+    return min(with_latency, key=lambda m: m["avg_latency_ms"])["model"]
 
 
 @router.get("/results")
