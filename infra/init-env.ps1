@@ -34,31 +34,33 @@ if (-not $docker) {
         'Nothing was created.')
 }
 $seconds = if ($env:GOVLLM_DOCKER_TIMEOUT) { [int]$env:GOVLLM_DOCKER_TIMEOUT } else { 30 }
-$out = [IO.Path]::GetTempFileName()
-$err = [IO.Path]::GetTempFileName()
-$answered = $false
+$problem = ''
 $volumes = @()
 try {
-    $p = Start-Process -FilePath $docker.Source -ArgumentList 'volume', 'ls', '-q' -PassThru `
-        -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
-    $null = $p.Handle # without it, Windows PowerShell 5.1 loses the exit code
-    if ($p.WaitForExit($seconds * 1000)) { # a starting Docker can hang without an answer
-        $answered = $p.ExitCode -eq 0
-        $volumes = @([IO.File]::ReadAllLines($out) | ForEach-Object { $_.Trim() })
-    } else {
+    $start = New-Object Diagnostics.ProcessStartInfo $docker.Source, 'volume ls -q'
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($start)
+    $output = $p.StandardOutput.ReadToEndAsync()
+    $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($seconds * 1000)) { # a starting Docker can hang without an answer
+        $problem = "no answer after $seconds seconds"
         # with its children: one left alive would keep this window open
         if ($PSVersionTable.PSVersion.Major -ge 6) { $p.Kill($true) }
         else { $null = & taskkill.exe /PID $p.Id /T /F 2>&1 }
+    } elseif ($p.ExitCode -ne 0) {
+        $problem = "error code $($p.ExitCode)"
+    } else {
+        $volumes = @($output.Result -split '\r?\n')
     }
 } catch {
-    $answered = $false
-} finally {
-    Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+    $problem = $_.Exception.GetType().Name
 }
-if (-not $answered) {
+if ($problem) {
     Stop-WithMessage @(
         'Docker is not answering. Start Docker Desktop, wait until it is ready, then try again.',
-        'Nothing was created.')
+        "Nothing was created. Detail: $problem.")
 }
 $project = if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { 'infra' }
 if ($volumes -contains "${project}_langfuse_db_data") {

@@ -131,6 +131,7 @@ def test_stops_when_docker_does_not_answer(command, infra, state):
                GOVLLM_DOCKER_TIMEOUT="2")
     assert done.returncode == 1 and "Start Docker Desktop" in done.stderr
     assert "Nothing was created" in done.stderr and "cannot connect" not in done.stderr
+    assert {"closed": "error code 1", "hang": "no answer after 2 seconds"}[state] in done.stderr
     assert not (infra / ".env").exists() and not list(infra.glob("*.tmp"))
     assert time.monotonic() - started < 15
     # the settings already there are enough: no need for Docker

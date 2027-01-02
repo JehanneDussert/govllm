@@ -32,18 +32,24 @@ trap 'rm -f "$volumes" "$tmp"' EXIT
 trap 'exit 130' INT TERM
 docker volume ls -q >"$volumes" 2>/dev/null &
 pid=$!
-left="${GOVLLM_DOCKER_TIMEOUT:-30}" # seconds; a starting Docker can hang without an answer
+seconds="${GOVLLM_DOCKER_TIMEOUT:-30}"
+problem=""
+left="$seconds" # seconds; a starting Docker can hang without an answer
 while kill -0 "$pid" 2>/dev/null; do
   if [ "$left" -le 0 ]; then
+    problem="no answer after $seconds seconds"
     kill "$pid" 2>/dev/null || true
     break
   fi
   left=$((left - 1))
   sleep 1
 done
-wait "$pid" 2>/dev/null ||
+code=0
+wait "$pid" 2>/dev/null || code=$?
+if [ -n "$problem" ] || [ "$code" -ne 0 ]; then
   stop "Docker is not answering. Start Docker Desktop, wait until it is ready, then try again." \
-    "Nothing was created."
+    "Nothing was created. Detail: ${problem:-error code $code}."
+fi
 volume="${COMPOSE_PROJECT_NAME:-infra}_langfuse_db_data"
 if tr -d '\r' <"$volumes" | grep -Fqx "$volume"; then
   stop "GovLLM data already exists on this computer, but infra/.env is missing." \
