@@ -5,6 +5,17 @@ All notable changes to the `govllm` package are listed here. The format follows
 [PEP 440](https://peps.python.org/pep-0440/). Release candidates (`rcN`) go to
 TestPyPI, final releases to PyPI. A tag `govllm-v<version>` marks each release.
 
+## [Unreleased]
+
+### Added
+
+- **The `govllm` command** (#158), to test a judge on your own file without writing code:
+  `govllm template` (simple, or `--detailed CRITERION`), `govllm check` and `govllm test`.
+  It reads CSV files saved by Excel or LibreOffice, whatever their separator, runs the
+  judge through Ollama, resumes after an interruption and writes an HTML report. The
+  identity card is given with the detailed format only. `validate`, `build_card`, the
+  prompts and the verdict rules are unchanged.
+
 ## [0.1.1] - 2026-12-27
 
 Documentation only: the package behaves exactly as 0.1.0. Same API, prompts, request

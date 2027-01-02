@@ -104,6 +104,23 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -c "import govllm; assert 'site-packages' in govllm.__file__, govllm.__file__"
           "$RUNNER_TEMP/venv/bin/python" -m pytest tests -q -p no:cacheprovider -W error
 
+  # The govllm command on Windows: separators, encodings and paths differ there. Fake
+  # Ollama in memory, no model.
+  library-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Tests of the govllm command
+        working-directory: back/govllm-core
+        run: uv run --no-project --with . --with pytest python -m pytest tests/test_cases_csv.py tests/test_cli.py -q -p no:cacheprovider -W error
+      - name: The installed command starts
+        working-directory: back/govllm-core
+        run: uv run --no-project --with . govllm --version
+
   # The three backend images, built as in deployment (build context back/), not
   # pushed: a workspace member missing from a Dockerfile, or a lock that no longer
   # resolves, fails here instead of at the next deployment.

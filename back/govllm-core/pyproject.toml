@@ -29,6 +29,9 @@ dependencies = [
     "pydantic>=2.7,<3",
 ]
 
+[project.scripts]
+govllm = "govllm.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/JehanneDussert/govllm"
 Repository = "https://github.com/JehanneDussert/govllm"
