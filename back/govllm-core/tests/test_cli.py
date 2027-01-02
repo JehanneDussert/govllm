@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from test_cases_csv import HEAD, detailed, write
+from test_cases_csv import CALC_SIMPLE, HEAD, detailed, write
 
 from govllm import Judge, JudgeCard, OpenAICompatible, validate
 from govllm.cases_csv import read_files
@@ -78,6 +78,9 @@ def test_template_never_replaces_a_file(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["template"]) == 0
     assert main(["template", "--detailed", "Data privacy"]) == 0
+    out = capsys.readouterr().out
+    assert "LibreOffice and OpenOffice first show a window: keep only the " in out
+    assert "untick Space" in out
     before = (tmp_path / "cases.csv").read_bytes()
     assert (tmp_path / "cases-data_privacy.csv").exists()
     assert main(["template"]) == 1
@@ -85,6 +88,12 @@ def test_template_never_replaces_a_file(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "cases.csv").read_bytes() == before
     assert main(["template", "--detailed", "politeness"]) == 1
     assert "Choose one of: transparency" in capsys.readouterr().err
+
+
+def test_check_shows_one_message_for_a_split_file(tmp_path, capsys):
+    assert main(["check", str(write(tmp_path, CALC_SIMPLE))]) == 1
+    out, err = capsys.readouterr()
+    assert out == "" and err.count("\n") == 1 and "keep only the semicolon" in err
 
 
 def test_check(tmp_path, simple, capsys):

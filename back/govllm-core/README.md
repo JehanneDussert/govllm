@@ -62,6 +62,9 @@ criteria tested together.
   the report names these cases. Sizes are estimated, on the high side.
 - **Your file stays on your computer.** A model that runs on Ollama's servers is refused.
 - **Several people wrote the expected results?** Add `--annotators 2`.
+- **LibreOffice and OpenOffice** show a window when they open the file: keep only the
+  separator named by `govllm template`, and untick Space. Otherwise every word becomes a
+  column. `check` recognises such a file and says so.
 
 If the `govllm` command is not found, `python -m govllm` does the same.
 

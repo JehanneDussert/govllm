@@ -37,6 +37,7 @@ DEFAULT_CONTEXT = 4096  # tokens; Ollama's default on a computer without a large
 REPLY_TOKENS = 400  # what a judge needs to answer (ModelQuirks.checklist_params)
 MAX_FIELD = 10_000_000
 
+SEPARATOR_NAMES = {",": "comma", ";": "semicolon", "\t": "tab"}
 _VALUES = {
     "compliant": True, "conforme": True,
     "violation": False, "non compliant": False, "non conforme": False,
@@ -136,7 +137,9 @@ def template(criterion: Criterion | None = None, separator: str = ",") -> bytes:
             [*hours, criterion.id, *("compliant" for _ in criterion.questions)],
         ]
     out = io.StringIO()
-    csv.writer(out, delimiter=separator, lineterminator="\r\n").writerows(rows)
+    # Quotes everywhere: Calc does not split a quoted cell, even with Space ticked.
+    csv.writer(out, delimiter=separator, lineterminator="\r\n",
+               quoting=csv.QUOTE_ALL).writerows(rows)
     return out.getvalue().encode("utf-8-sig")  # the mark makes Excel read the accents
 
 
@@ -179,13 +182,14 @@ def _header(cell: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _rows(text: str, name: str) -> list[list[str]]:
-    """Rows with the separator that gives the most known columns."""
+def _rows(text: str, name: str) -> tuple[list[list[str]], str]:
+    """Rows, and the separator: the one that gives the most known columns."""
     first, _, rest = text.partition("\n")
     if re.fullmatch(r'"?sep=.?"?\s*', first, re.IGNORECASE):
         text = rest  # Excel's own hint, not a row of the sheet
     csv.field_size_limit(MAX_FIELD)
     best: list[list[str]] = []
+    used = ","
     most = -1
     for separator in (",", ";", "\t"):
         try:
@@ -193,13 +197,29 @@ def _rows(text: str, name: str) -> list[list[str]]:
             known = sum(_header(c) is not None for c in header)
             if known > most:
                 best = list(csv.reader(io.StringIO(text, newline=""), delimiter=separator))
-                most = known
+                most, used = known, separator
         except csv.Error:
             continue
     if most < 0:
         raise UserError(f"I cannot read {name} as a table. In your spreadsheet, choose "
                         '"Save As", then the type "CSV UTF-8".')
-    return best
+    return best, used
+
+
+def _split_header(header: Sequence[str]) -> bool:
+    """The spreadsheet also cut the text at the spaces: "expected result", or a
+    sub-question, lies over several columns."""
+    cells = [c.strip().lower() for c in header]
+    return any((a == "expected" and b == "result")
+               or (re.fullmatch(r"q\d:", a) is not None and b == "violation")
+               for a, b in zip(cells, cells[1:]))
+
+
+def _split(name: str, separator: str) -> UserError:
+    return UserError(
+        f"{name}: your spreadsheet split the text into too many columns. Create the file again. "
+        f"When you open it, keep only the {SEPARATOR_NAMES[separator]} as separator and untick "
+        "Space.")
 
 
 def _columns(header: Sequence[str], name: str) -> tuple[Format, dict[str, int]]:
@@ -262,11 +282,15 @@ def _short(text: str, n: int = 40) -> str:
 
 
 def _read_one(path: Path) -> tuple[Format, list[Case], list[Problem]]:
-    rows = _rows(_text(path), path.name)
+    rows, separator = _rows(_text(path), path.name)
     if not rows or not any(c.strip() for c in rows[0]):
         raise UserError(f"{path.name}: the first row is empty. It must contain the column names. "
                         "To start from a new file, type: govllm template")
+    if _split_header(rows[0]):
+        raise _split(path.name, separator)
     fmt, columns = _columns(rows[0], path.name)
+    named = sum(bool(c.strip()) for c in rows[0])
+    wrong_rows = split_rows = 0
     in_header = _header_criterion(rows[0], columns) if fmt == "detailed" else None
     cases: list[Case] = []
     problems: list[Problem] = []
@@ -306,12 +330,20 @@ def _read_one(path: Path) -> tuple[Format, list[Case], list[Problem]]:
             else:
                 expected[column] = value
         problems += [Problem(path.name, number, m) for m in found]
+        if found:
+            wrong_rows += 1
+            # More cells than columns, and neither the criterion nor any result in its place.
+            # A note beside the table is not enough: the rest of its row is readable.
+            split_rows += (sum(bool(c.strip()) for c in row) > named
+                           and criterion is None and not expected)
         if found or criterion is None:
             continue
         cases.append(Case(
             id=content_id(criterion.id, cell[QUESTION], cell[ANSWER]), file=path.name, row=number,
             criterion=criterion, question=cell[QUESTION], answer=cell[ANSWER],
             expected=expected if fmt == "detailed" else expected[EXPECTED]))
+    if split_rows and 2 * split_rows >= wrong_rows:
+        raise _split(path.name, separator)
     if not cases and not problems:
         problems.append(Problem(path.name, None, "The file has no case. Add one row per answer."))
     return fmt, cases, problems

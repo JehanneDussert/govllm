@@ -26,6 +26,7 @@ import httpx
 from ._version import __version__
 from .cases_csv import (
     REPLY_TOKENS,
+    SEPARATOR_NAMES,
     Case,
     CaseFiles,
     UserError,
@@ -131,14 +132,17 @@ def _template(args: argparse.Namespace) -> int:
             raise UserError(f'I do not know the criterion "{args.detailed}". '
                             f"Choose one of: {', '.join(CRITERIA)}")
     path: Path = args.output or Path(f"cases-{criterion.id}.csv" if criterion else "cases.csv")
+    separator = list_separator()
     try:
         with path.open("xb") as f:  # never replaces a file
-            f.write(template(criterion, list_separator()))
+            f.write(template(criterion, separator))
     except FileExistsError:
         raise UserError(f"{path} already exists, and I did not change it. To create another file, "
                         "add a name, for example: --output my-cases.csv") from None
     say(f"Created: {path}")
-    say("1. Open it in Excel or LibreOffice.")
+    say("1. Open it in Excel, LibreOffice or OpenOffice.")
+    say("   LibreOffice and OpenOffice first show a window: keep only the "
+        f"{SEPARATOR_NAMES[separator]} as separator and untick Space.")
     say("2. Delete the example rows, then add one row per answer.")
     if criterion is None:
         say(f"   Criteria you can use: {', '.join(CRITERIA)}")

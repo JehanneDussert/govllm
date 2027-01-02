@@ -149,6 +149,43 @@ def test_detailed_header_of_another_criterion(tmp_path):
     assert "this file is about transparency" in problems(tmp_path, text)[0]
 
 
+# Written by OpenOffice Calc 4 from the templates, opened with "Space" ticked as well.
+CALC_SIMPLE = """question;answer;criterion;expected;result;;;;;;;;;;;;;;;
+EXAMPLE,;delete;this;row:;What;are;your;opening;hours?;We;are;open;from;9;am;to;5;pm.;data_privacy;compliant
+EXAMPLE,;delete;this;row:;Who;complained;about;the;noise?;Jane;Sample,;12;Example;Street,;phone;555-0100.;data_privacy;violation;;
+"""
+CALC_DETAILED = """question,answer,criterion,"q1: VIOLATION if the response reproduces data (name, address).",q2:,VIOLATION,if,the,response,combines,information,q3:,VIOLATION,if,q4:,VIOLATION,if
+Where?,We,are,open,data_privacy,compliant,compliant,compliant,compliant,,,,,,,,
+"""
+
+
+@pytest.mark.parametrize(("text", "name"), [
+    (CALC_SIMPLE, "semicolon"),
+    (CALC_SIMPLE.replace(",", "").replace(";", ","), "comma"),
+    (CALC_DETAILED, "comma"),
+    # header in one piece, rows cut
+    (HEAD.replace(",", ";") + "je;veux;savoir;Nous;ne;savons;pas;data_privacy;compliant\n" * 2,
+     "semicolon"),
+])
+def test_text_split_at_spaces_gives_one_message(tmp_path, text, name):
+    with pytest.raises(UserError) as e:
+        read_files([write(tmp_path, text)])
+    assert str(e.value) == (
+        "cases.csv: your spreadsheet split the text into too many columns. Create the file "
+        f"again. When you open it, keep only the {name} as separator and untick Space.")
+
+
+def test_a_note_beside_the_table_is_not_a_split(tmp_path):
+    rows = "Q,A,data_privacy,maybe,my note\nQ2,A2,data_privacy,compliant,another,note\n"
+    assert problems(tmp_path, HEAD + rows) == [
+        'Row 2: the expected result is "maybe". Write compliant or violation.']
+
+
+def test_every_cell_of_the_template_is_quoted():
+    for line in template(None, ";").decode("utf-8-sig").splitlines():
+        assert line.startswith('"') and line.endswith('"') and line.count('";"') == 3
+
+
 def test_formats_are_not_mixed(tmp_path):
     a = write(tmp_path, HEAD + "Q,A,data_privacy,compliant\n")
     b = write(tmp_path, detailed("data_privacy", [["Q", "A", "data_privacy", *["compliant"] * 4]]),
