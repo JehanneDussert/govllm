@@ -95,7 +95,7 @@ Frontend is a single Vue 3 + TypeScript app under `front/`, calling all three se
 
 ## Development conventions
 
-These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull request and every push to `main`) runs ruff, the unit, golden and integration tests of the evaluation service, the library tests against its installed wheel and the backend image builds; it does not check these conventions:
+These are enforced in code review. CI (`.github/workflows/ci.yml`, on every pull request and every push to `main`) runs ruff, the unit, golden and integration tests of the evaluation service, the unit tests of the observability service, the library tests against its installed wheel and the backend image builds; it does not check these conventions:
 
 - **One concern per change, diff before writing.** Don't bundle unrelated fixes into one PR.
 - **`shared/` is the source of truth** for anything used by more than one microservice — never duplicate a schema or config helper across services.
@@ -125,6 +125,15 @@ sh back/evaluation/tests/integration/run.sh
 ```
 
 See [back/evaluation/tests/integration/README.md](back/evaluation/tests/integration/README.md) for what it starts, the guards, and how to prove that the real database received no write.
+
+## Running the observability service tests
+
+They need no service and no environment variable: `back/observability/tests/conftest.py` sets placeholders and Prometheus is simulated. Run them in their own command, because `services` and `routers` are also package names in the evaluation service:
+
+```bash
+cd back && uv sync --package observability
+cd observability && ../.venv/bin/python -m pytest tests -q
+```
 
 ## Running the ground truth tests
 

@@ -12,5 +12,11 @@ dependencies = [
     "shared",
 ]
 
+# Test tools. The image does not install them (Dockerfile: uv sync --no-dev).
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
 [tool.uv.sources]
 shared = { workspace = true }
