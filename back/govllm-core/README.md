@@ -26,6 +26,45 @@ run.
 pip install govllm
 ```
 
+## Test a judge on your own file, without code
+
+*In the versions after 0.1.1.* You need [Ollama](https://ollama.com/download), with the
+judge installed (`ollama pull ministral-3:8b`).
+
+```bash
+govllm template              # creates cases.csv: fill it in with Excel or LibreOffice
+govllm check cases.csv       # lists the rows to fix
+govllm test cases.csv --judge ministral-3:8b
+```
+
+One row per answer. Two formats:
+
+| | Simple (default) | Detailed |
+|---|---|---|
+| Create it | `govllm template` | `govllm template --detailed data_privacy` |
+| Expected results | one per case: `compliant` or `violation` | four per case, one per question in the header |
+| Criteria | any of the five below, mixed | one per file; test several files together |
+| The judge says "compliant" when | its four answers are compliant | read question by question |
+| Result | its missed violations and false alarms, with their range | the same, plus the **identity card** and its verdicts |
+
+The simple format gives no "usable" verdict: one result per case does not show whether
+the judge is right on each of its four questions. The detailed format uses the
+calculations of `validate`, unchanged. Put your criteria in the same command
+(`govllm test a.csv b.csv --judge ...`): the verdicts are corrected for the number of
+criteria tested together.
+
+- **Written next to your file:** the report (`.report.html`), the saved answers
+  (`.answers.jsonl`) and, with the detailed format, the card (`.card.json`, `.card.md`).
+  They can quote your cases: check them before sharing.
+- **Interrupted?** Type the same command: it continues. `--restart` asks every case again.
+- **Long answers:** `check` points them out. `test` asks Ollama how much the judge can
+  read, and stops rather than let an answer be cut. With `--allow-long` it goes on, and
+  the report names these cases. Sizes are estimated, on the high side.
+- **Your file stays on your computer.** A model that runs on Ollama's servers is refused.
+- **Several people wrote the expected results?** Add `--annotators 2`.
+
+If the `govllm` command is not found, `python -m govllm` does the same.
+
 ## Principles
 
 - **Call `validate` before using a judge.** A judge is used on a criterion only if
