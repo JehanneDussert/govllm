@@ -1,4 +1,5 @@
-# Minimal CI (#18): lint, unit tests and golden tests of the evaluation service.
+# Minimal CI (#18): lint, unit tests and golden tests of the evaluation service, unit
+# tests of the observability service.
 # Integration tests run on the throwaway PostgreSQL/Redis instances started by
 # back/evaluation/tests/integration/run.sh (job "integration").
 name: CI
@@ -22,7 +23,7 @@ jobs:
       - name: ruff (errors, whole backend and scripts)
         run: uvx ruff@0.14.10 check --select E9,F63,F7,F82 back scripts
       - name: ruff (default rules, test harness)
-        run: uvx ruff@0.14.10 check back/evaluation/tests/conftest.py back/evaluation/tests/golden
+        run: uvx ruff@0.14.10 check back/evaluation/tests/conftest.py back/evaluation/tests/golden back/observability/tests
 
   tests:
     runs-on: ubuntu-latest
@@ -39,6 +40,22 @@ jobs:
       - name: Unit and golden tests
         working-directory: back/evaluation
         run: ../.venv/bin/python -m pytest tests -q -p no:cacheprovider --ignore=tests/integration
+
+  # Its own job and pytest command: `services` and `routers` are also package names in
+  # evaluation. Prometheus is simulated: no network, no Docker, no LLM.
+  observability-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install the observability service from the lock file
+        working-directory: back
+        run: uv sync --frozen --package observability
+      - name: Unit tests
+        working-directory: back/observability
+        run: ../.venv/bin/python -m pytest tests -q -p no:cacheprovider
 
   # Real PostgreSQL and Redis, simulated judge. run.sh also proves, on a decoy database,
   # that these tests refuse any server but their own.
