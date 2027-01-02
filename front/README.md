@@ -46,4 +46,4 @@ Four tabs:
 | **Governance profiles** | Toggle criteria, adjust weights per profile. "Auto-assign from ground truth" fills the judge panel with the best judge per criterion (from ground truth validity data). |
 | **Use cases** | Default profile, preferred model, language, score threshold, judge system prompt per use case. |
 | **Judge** | Active judge model, arena judge panel (multi-select), system prompt, policy rules. |
-| **Routing** | Strategy (best_score / progression / stability / strict) and global score threshold. |
+| **Routing** | Strategy (best_score / progression / stability / strict), global alert thresholds, and evaluated-model generation parameters (temperature 0 to 2, "Use the model's default" saving `null`, optional seed; applies to evaluated models and benchmarks, not judges). |

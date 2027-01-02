@@ -223,6 +223,9 @@ export interface JudgeConfig {
   score_threshold: number | null
   error_rate_threshold: number | null
   policy_rules: string
+  // Generation parameters for evaluated models (not judges)
+  generation_temperature?: number | null
+  generation_seed?: number | null
 }
 
 export interface CriterionScore {
@@ -474,7 +477,12 @@ export const api = {
 
   // Judge config
   getJudgeConfig: () => evaluation.get<JudgeConfig>('/config/judge'),
-  getJudgeDefaults: () => evaluation.get<{ judge_model: string }>('/config/judge/defaults'),
+  getJudgeDefaults: () =>
+    evaluation.get<{
+      judge_model: string
+      generation_temperature?: number | null
+      generation_seed?: number | null
+    }>('/config/judge/defaults'),
 
   saveJudgeConfig: (config: JudgeConfig) => evaluation.put<JudgeConfig>('/config/judge', config),
 
