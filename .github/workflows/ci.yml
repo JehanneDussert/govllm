@@ -119,3 +119,25 @@ jobs:
         run: docker build -f back/${{ matrix.service }}/Dockerfile -t govllm-ci/${{ matrix.service }}:check back
       - name: The service's dependencies import in the image
         run: docker run --rm govllm-ci/${{ matrix.service }}:check python -c "import fastapi, shared.schemas"
+
+  # Type-check and build the front end, with the install used by front/Dockerfile
+  front:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - name: Install dependencies (as in front/Dockerfile)
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild esbuild
+      - name: Type-check
+        run: npm run type-check
+      - name: Build
+        run: npm run build-only
