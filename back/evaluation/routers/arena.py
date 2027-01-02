@@ -209,13 +209,14 @@ async def bias_matrix(
     pool = await get_pool()
     async with pool.acquire() as conn:
         # Join sessions → judges → scores, filter by profile and criterion
-        profile_filter = "AND s.profile_id = $1" if profile_id else ""
-        criterion_filter = "AND cs.criterion_id = $2" if criterion_id else ""
+        profile_filter = criterion_filter = ""
         params: list = []
         if profile_id:
             params.append(profile_id)
+            profile_filter = f"AND s.profile_id = ${len(params)}"
         if criterion_id:
             params.append(criterion_id)
+            criterion_filter = f"AND cs.criterion_id = ${len(params)}"
 
         rows = await conn.fetch(
             f"""
