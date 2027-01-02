@@ -273,7 +273,7 @@ async def run_checklist(
     checklist_prompt = build_checklist_prompt(
         case.criterion, case.prompt, case.response, question_order
     )
-    logger.info(f"[groundtruth] Checklist prompt: {checklist_prompt}")
+    logger.debug("[groundtruth] Checklist prompt: %s", checklist_prompt)
 
     tags = await ollama_tags()
     server_version = await ollama_version()
