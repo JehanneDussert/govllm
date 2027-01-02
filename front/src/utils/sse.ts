@@ -36,12 +36,16 @@ export function createSseParser(): SseParser {
       const events: string[] = []
       lineBuffer += chunk
 
-      let newlineIndex = lineBuffer.indexOf('\n')
+      let start = 0
+      let newlineIndex = lineBuffer.indexOf('\n', start)
       while (newlineIndex !== -1) {
-        const rawLine = lineBuffer.slice(0, newlineIndex)
-        lineBuffer = lineBuffer.slice(newlineIndex + 1)
+        const rawLine = lineBuffer.slice(start, newlineIndex)
+        start = newlineIndex + 1
         processLine(rawLine, events)
-        newlineIndex = lineBuffer.indexOf('\n')
+        newlineIndex = lineBuffer.indexOf('\n', start)
+      }
+      if (start > 0) {
+        lineBuffer = lineBuffer.slice(start)
       }
 
       return events

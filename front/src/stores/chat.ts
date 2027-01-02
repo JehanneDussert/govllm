@@ -93,7 +93,8 @@ export const useChatStore = defineStore('chat', () => {
             tokensPerSecond.value = Math.round(tokenCount / elapsed)
           }
         } catch (err) {
-          console.error('Failed to parse SSE chat event:', err, `(${data.length} chars)`)
+          const errorName = err instanceof Error ? err.name : 'ParseError'
+          console.error('Failed to parse SSE chat event:', errorName, `(${data.length} chars)`)
         }
       }
 
