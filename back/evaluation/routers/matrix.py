@@ -5,6 +5,7 @@ from fastapi import APIRouter
 import math
 from shared.config import get_evaluation_settings
 from services.judge_config import get_judge_config
+from services.lifecycle import get_status
 from services.routing import effective_judges, gate_reasons, recommend
 from services.scores import recent_criterion_scores, recent_scores
 
@@ -70,7 +71,8 @@ async def get_routing():
     """
     Returns the recommended model for the active profile + use case.
 
-    1. Compliance gate (every strategy): a model is excluded when it has fewer than
+    1. Compliance gate (every strategy): a model is excluded when it is in
+       quarantine (the other lifecycle zones do not exclude), has fewer than
        `min_evaluations` evaluations ("insufficient data"), a composite score under
        the use-case threshold, or a criterion under its θ (or without enough
        evaluations). Each model carries `eligible` and `exclusion_reasons`.
@@ -132,12 +134,14 @@ async def get_routing():
     # A missing score, or one based on fewer than min_evaluations evaluations, never
     # counts as passing ("insufficient data").
     min_evaluations = config.min_evaluations
+    quarantined = {s.model for s in await get_status(models) if s.zone == "quarantine"}
     exclusions = {
         m["model"]: gate_reasons(
             m,
             min_evaluations=min_evaluations,
             min_threshold=min_threshold,
             criterion_min_scores=criterion_min_scores,
+            quarantined=m["model"] in quarantined,
         )
         for m in model_scores
     }

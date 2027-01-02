@@ -79,6 +79,33 @@ async def test_insufficient_data_excludes_with_an_explicit_reason():
     assert models[a]["exclusion_reasons"][0] == "insufficient data: 3 evaluation(s), 5 required"
 
 
+async def test_a_quarantined_model_is_never_recommended():
+    from routers.matrix import get_routing
+    from services.lifecycle import set_zone
+
+    for strategy in STRATEGIES:
+        config, uc, cid, pool = await _setup(strategy=strategy)
+        a, b = pool[0], pool[1]
+        if strategy == STRATEGIES[0]:
+            for i in range(6):
+                await _insert(a, uc, 0.95, {cid: 0.95}, minutes_ago=10 - i)
+                await _insert(b, uc, 0.80, {cid: 0.80}, minutes_ago=10 - i)
+            assert (await get_routing())["recommended"] == a
+            await set_zone(a, "quarantine", operator="human")
+        r = await get_routing()
+        models = {m["model"]: m for m in r["models"]}
+        assert r["recommended"] == b, strategy  # b has no transition: "test" does not exclude
+        assert not models[a]["eligible"] and models[a]["exclusion_reasons"] == ["in quarantine"]
+
+    await set_zone(b, "quarantine", operator="human")
+    r = await get_routing()
+    assert r["recommended"] is None and r["reason"] == "no_eligible_model"
+
+    # The latest transition counts: a validated model can be recommended again.
+    await set_zone(a, "production", operator="human")
+    assert (await get_routing())["recommended"] == a
+
+
 async def test_no_eligible_model_is_an_explicit_refusal():
     from routers.matrix import get_routing
 
