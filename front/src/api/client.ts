@@ -4,7 +4,7 @@
 // TODO: split & extract types
 
 import axios from 'axios'
-import { createSseParser } from '../utils/sse'
+import { createSseParser } from '@/utils/sse'
 
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:8001'
 const OBSERVABILITY_URL = import.meta.env.VITE_OBSERVABILITY_URL ?? 'http://localhost:8002'
