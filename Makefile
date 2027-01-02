@@ -67,7 +67,7 @@ help:
 
 # Environments
 dev:
-	@cp -n infra/.env.example infra/.env 2>/dev/null && echo "Created .env from .env.example" || true
+	@sh infra/init-env.sh
 	$(COMPOSE_DEV) up -d
 	@echo ""
 	@echo "  Dev stack running with hot reload."
@@ -77,7 +77,7 @@ dev:
 	@echo ""
 
 prod:
-	@cp -n infra/.env.example infra/.env 2>/dev/null && echo "Created .env from .env.example" || true
+	@sh infra/init-env.sh
 	$(COMPOSE_PROD) up -d --build
 	@echo ""
 	@echo "  Production stack running."

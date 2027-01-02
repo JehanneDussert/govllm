@@ -52,6 +52,45 @@ jobs:
       - name: Integration tests, then proof of their guards
         run: ITEST_IMAGE=govllm-ci/evaluation:itest sh back/evaluation/tests/integration/run.sh
 
+  # A new installation: generated infra/.env, then real PostgreSQL, Langfuse, Redis and the
+  # three services. No model and no LiteLLM. Only on throwaway runners: it uses the same
+  # names and ports as a real installation.
+  new-installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE: docker compose --env-file infra/.env -f infra/docker-compose.yml -f infra/docker-compose.prod.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create infra/.env, and keep it on a second call
+        run: |
+          sh infra/init-env.sh
+          before=$(sha256sum infra/.env)
+          sh infra/init-env.sh
+          test "$before" = "$(sha256sum infra/.env)"
+          test "$(stat -c %a infra/.env)" = 600
+      - name: Start the services
+        run: $COMPOSE up -d --build --quiet-pull --no-deps langfuse-db langfuse-server redis llm-gateway observability evaluation
+      - name: Langfuse accepts the generated keys and account, the services answer
+        run: python3 scripts/tests/check_new_installation.py --created
+      - name: Same after a restart
+        run: |
+          $COMPOSE restart langfuse-server
+          python3 scripts/tests/check_new_installation.py --created
+      - name: No secret in the logs
+        run: |
+          $COMPOSE logs --no-color > "$RUNNER_TEMP/services.log" 2>&1
+          python3 scripts/tests/check_new_installation.py --no-secret-in "$RUNNER_TEMP/services.log"
+      - name: An older installation, without LANGFUSE_INIT_*, still starts and creates nothing
+        run: |
+          $COMPOSE down -v
+          sed -i '/^LANGFUSE_INIT_/d' infra/.env
+          $COMPOSE up -d --no-deps langfuse-db langfuse-server
+          python3 scripts/tests/check_new_installation.py --nothing-created
+      - name: Container states
+        if: failure()
+        run: $COMPOSE ps -a
+
   # Backup scripts (fake docker, no database) and analysis scripts. Windows as well: the
   # scheduled task runs there, and stopping a process tree works differently.
   scripts:

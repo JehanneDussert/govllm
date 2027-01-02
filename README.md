@@ -63,13 +63,12 @@ GovLLM is also a self-hosted platform. It scores your LLMs' answers continuously
 - **Local by default:** prompts, answers and scores stay on your infrastructure ([what still goes out](docs/design.md#what-leaves-the-infrastructure))
 - **No self-judging:** a model never evaluates its own answers
 
-You need Docker, docker compose and uv.
+You need Docker with Docker Compose, git and make.
 
 ```bash
 git clone https://github.com/JehanneDussert/govllm
 cd govllm
-cp infra/.env.example infra/.env   # fill in the Langfuse keys
-make dev
+make dev           # creates infra/.env, with random passwords and keys
 make pull-models
 ```
 

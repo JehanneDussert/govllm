@@ -55,14 +55,11 @@ Internet access is needed to install: container images, packages and model files
 
 ## Quickstart
 
-**Prerequisites:** Docker, docker compose, uv.
+**Prerequisites:** Docker with Docker Compose, git and make.
 
 ```bash
 git clone https://github.com/JehanneDussert/govllm
 cd govllm
-
-cp infra/.env.example infra/.env
-# Fill in Langfuse keys
 
 make dev        # hot reload — code changes reflected immediately
 # or
@@ -80,6 +77,15 @@ make pull-models
 | Langfuse | http://localhost:3000 |
 | Grafana | http://localhost:3001 |
 | Prometheus | http://localhost:9090 |
+
+### Settings and passwords
+
+On the first start, `make dev` and `make prod` create `infra/.env` with random passwords and keys (`infra/init-env.sh`; `infra/init-env.ps1` does the same on Windows without Git Bash). They never change an existing file. Langfuse creates its project and its API keys by itself at startup.
+
+- **Keep `infra/.env`:** the database only opens with the password of its first start. If the file is missing while the data exists, the script stops instead of creating new passwords.
+- **Sign in to Langfuse** at http://localhost:3000 with `LANGFUSE_INIT_USER_EMAIL` and `LANGFUSE_INIT_USER_PASSWORD`, both in `infra/.env`.
+- **Older installations** keep their own file, keys and account. Without `LANGFUSE_INIT_ORG_ID`, Langfuse creates nothing.
+- **`scripts/run_fewshot_groundtruth.py`** needs the LiteLLM key of `infra/.env`: set `GOVLLM_LITELLM_KEY`.
 
 ### Opening a service to the network
 

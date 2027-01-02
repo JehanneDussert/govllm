@@ -25,9 +25,6 @@ The ground truth corpus has only one annotator. You can help make it stronger, a
 git clone https://github.com/JehanneDussert/govllm
 cd govllm
 
-cp infra/.env.example infra/.env
-# fill in Langfuse keys
-
 make dev            # hot reload — back/evaluation, back/shared, back/llm-gateway,
                      # back/observability are bind-mounted, code changes apply immediately
 make pull-models     # pulls the 4 default generators (phi4-mini, mistral:7b, gemma3:4b, qwen3:1.7b) + the default judge (ministral-3:8b)
