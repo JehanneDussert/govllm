@@ -31,7 +31,8 @@ async function refresh() {
   }
 }
 
-function latencyClass(ms: number) {
+function latencyClass(ms: number | null) {
+  if (ms === null) return ''
   if (ms < 3000) return 'green'
   if (ms < 8000) return 'yellow'
   return 'red'
@@ -44,11 +45,11 @@ function errorClass(rate: number) {
 }
 
 const maxLatency = computed(() =>
-  Math.max(...(data.value?.models.map((m) => m.avg_latency_ms) ?? [1])),
+  Math.max(...(data.value?.models.map((m) => m.avg_latency_ms ?? 0) ?? [1])),
 )
 
-function latencyBarWidth(ms: number) {
-  return Math.round((ms / (maxLatency.value || 1)) * 100)
+function latencyBarWidth(ms: number | null) {
+  return Math.round(((ms ?? 0) / (maxLatency.value || 1)) * 100)
 }
 
 const MODEL_COLORS = ['#00e5ff', '#a78bfa', '#3fb950', '#f0883e']
@@ -62,6 +63,9 @@ const sortedModels = computed(() => {
   return [...data.value.models].sort((a, b) => {
     if (a.avg_eval_score !== null && b.avg_eval_score !== null)
       return b.avg_eval_score - a.avg_eval_score
+    // Models without a latency go last
+    if (a.avg_latency_ms === null || b.avg_latency_ms === null)
+      return Number(a.avg_latency_ms === null) - Number(b.avg_latency_ms === null)
     return a.avg_latency_ms - b.avg_latency_ms
   })
 })
@@ -74,6 +78,9 @@ const winnerReason = computed(() => {
   if (winner.avg_eval_score !== null && second.avg_eval_score !== null) {
     return `best eval score (${winner.avg_eval_score.toFixed(3)} vs ${second.avg_eval_score.toFixed(3)})`
   }
+  // The backend compares latencies only when no model has a score
+  if (winner.avg_eval_score !== null) return `best eval score (${winner.avg_eval_score.toFixed(3)})`
+  if (winner.avg_latency_ms === null) return ''
   return `lowest latency (${winner.avg_latency_ms.toFixed(1)}ms)`
 })
 
@@ -105,7 +112,8 @@ useIntervalFn(refresh, 30000)
         <span class="winner-reason">{{ winnerReason }}</span>
       </div>
       <div v-else class="no-winner-banner">
-        Not enough data to determine a winner — need at least 3 samples per model.
+        Not enough data to determine a winner — need at least 3 samples per model, with a score or a
+        latency.
       </div>
 
       <!-- Model cards -->
@@ -136,7 +144,7 @@ useIntervalFn(refresh, 30000)
             <div class="stat">
               <div class="stat-label">AVG LATENCY</div>
               <div class="stat-value" :class="latencyClass(model.avg_latency_ms)">
-                {{ model.avg_latency_ms.toFixed(1) }}ms
+                {{ model.avg_latency_ms === null ? '—' : `${model.avg_latency_ms.toFixed(1)}ms` }}
               </div>
             </div>
             <div class="stat">

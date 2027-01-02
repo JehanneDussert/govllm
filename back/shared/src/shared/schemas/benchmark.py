@@ -7,7 +7,7 @@ from pydantic import BaseModel
 class ModelBenchmarkStats(BaseModel):
     model: str
     sample_size: int
-    avg_latency_ms: float
+    avg_latency_ms: float | None = None  # None: no trace with a latency
     avg_eval_score: float | None = None
     error_rate: float
     avg_tokens: float

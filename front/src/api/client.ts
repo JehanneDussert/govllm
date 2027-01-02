@@ -64,7 +64,7 @@ export interface BenchmarkResponse {
 export interface ModelBenchmarkStats {
   model: string
   sample_size: number
-  avg_latency_ms: number
+  avg_latency_ms: number | null
   avg_eval_score: number | null
   error_rate: number
   avg_tokens: number
