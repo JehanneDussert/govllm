@@ -4,6 +4,7 @@
 // TODO: split & extract types
 
 import axios from 'axios'
+import { createSseParser } from '@/utils/sse'
 
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:8001'
 const OBSERVABILITY_URL = import.meta.env.VITE_OBSERVABILITY_URL ?? 'http://localhost:8002'
@@ -508,19 +509,35 @@ export const api = {
     if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`)
     const reader = resp.body.getReader()
     const decoder = new TextDecoder()
-    let buffer = ''
+    const parser = createSseParser()
+
+    const handleEvent = (data: string) => {
+      try {
+        onEvent(JSON.parse(data))
+      } catch (err) {
+        const errorName = err instanceof Error ? err.name : 'ParseError'
+        console.error('Failed to parse SSE arena event:', errorName, `(${data.length} chars)`)
+      }
+    }
+
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            onEvent(JSON.parse(line.slice(6)))
-          } catch {}
+      if (done) {
+        const trailing = decoder.decode()
+        if (trailing) {
+          for (const event of parser.push(trailing)) {
+            handleEvent(event)
+          }
         }
+        for (const event of parser.flush()) {
+          handleEvent(event)
+        }
+        break
+      }
+
+      const chunk = decoder.decode(value, { stream: true })
+      for (const event of parser.push(chunk)) {
+        handleEvent(event)
       }
     }
   },
