@@ -8,7 +8,7 @@ effective_judges() mirrors the judge dispatch of jobs/eval_runner.py, and
 front/src/utils/judges.ts mirrors it on the client: keep the three in sync.
 
 gate_reasons() is the compliance gate: it lists why a model cannot be routed to
-(not enough evaluations, composite score under the use-case threshold, a criterion
+(in quarantine, not enough evaluations, composite score under the use-case threshold, a criterion
 under its threshold θᵢ or without enough evaluations). It applies to every routing
 strategy: the gate eliminates, the strategy ranks what remains.
 
@@ -27,6 +27,7 @@ from govllm import same_model, substitute_judge  # noqa: F401
 
 from shared.schemas.judge import JudgeConfig
 
+IN_QUARANTINE = "in quarantine"
 INSUFFICIENT_DATA = "insufficient data"
 NO_ELIGIBLE_MODEL = "no_eligible_model"
 
@@ -71,14 +72,15 @@ def gate_reasons(
     min_evaluations: int,
     min_threshold: float | None,
     criterion_min_scores: dict[str, float],
+    quarantined: bool = False,
 ) -> list[str]:
     """Why model `m` is excluded by the compliance gate ([] = eligible).
 
     m: {"avg_score", "sample_size", "criteria_scores", "criteria_sample_sizes"}.
     A missing score, or one based on fewer than `min_evaluations` evaluations, never
-    counts as passing.
+    counts as passing. A quarantined model is excluded whatever its scores.
     """
-    reasons: list[str] = []
+    reasons: list[str] = [IN_QUARANTINE] if quarantined else []
     n = m.get("sample_size") or 0
     if n < min_evaluations or m.get("avg_score") is None:
         reasons.append(f"{INSUFFICIENT_DATA}: {n} evaluation(s), {min_evaluations} required")

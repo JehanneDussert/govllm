@@ -151,6 +151,14 @@ def test_gate_criterion_below_theta_and_criterion_without_data():
                        "transparency: insufficient data (0 evaluation(s), 5 required)"]
 
 
+def test_gate_quarantine_excludes_whatever_the_scores():
+    gate = {"min_evaluations": 5, "min_threshold": 0.7, "criterion_min_scores": {}}
+    assert gate_reasons(_g(0.95, 10), **gate, quarantined=True) == ["in quarantine"]
+    # The other reasons are still listed.
+    assert gate_reasons(_g(0.6, 10), **gate, quarantined=True) == [
+        "in quarantine", "composite score 0.600 < threshold 0.70"]
+
+
 # ── configuration isolation ─────────────────────────────────────────────────
 
 def test_returned_default_config_is_a_copy():
