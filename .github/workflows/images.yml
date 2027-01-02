@@ -1,0 +1,201 @@
+# Builds the four GovLLM images (evaluation, llm-gateway, observability, front) for PCs
+# (amd64) and recent Macs (arm64), and publishes them to GitHub Container Registry.
+#
+#   pull request touching the images -> build, test, rehearse the publication in a
+#                                       throwaway local registry; nothing is published
+#   tag v1.2.3 or v1.2.3-rc1         -> same, then publish ghcr.io/<owner>/govllm-<name>:1.2.3
+#
+# The library's tags (govllm-v*) do not match and start nothing. There is no "latest" tag:
+# an installation names the exact version it was made for. The upload waits for the
+# approval of the environment "ghcr". This workflow creates no GitHub release: Zenodo
+# archives releases and would mint a DOI.
+name: Platform images
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/images.yml"
+      - "scripts/publish_images.sh"
+      - "back/**/Dockerfile"
+      - "back/uv.lock"
+      - "front/Dockerfile"
+      - "front/nginx.conf"
+      - "front/package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # settings of the environment "ghcr"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # origin/main is needed to check where the tag points
+          persist-credentials: false
+      - name: Version from the tag
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" != push ]; then
+            echo "version=0.0.0-check" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+            echo "::error::tag $TAG is not a version: expected v1.2.3 or v1.2.3-rc1"; exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit is on main
+        if: github.event_name == 'push'
+        run: |
+          git rev-parse --verify --quiet origin/main > /dev/null || { echo "::error::origin/main was not fetched"; exit 1; }
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main: tag a commit of main"; exit 1
+          fi
+      # GitHub creates a missing environment on the fly, without any protection: the
+      # upload would then wait for nobody.
+      - name: The environment "ghcr" asks for an approval
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/ghcr" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length') || reviewers=0
+          if ! [ "$reviewers" -ge 1 ]; then
+            echo "::error::create the environment ghcr with a required reviewer first (CONTRIBUTING.md)"; exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    needs: check
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [evaluation, llm-gateway, observability, front]
+        arch: [amd64, arm64]
+    env:
+      IMAGE: ${{ matrix.image }}
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          if [ "$IMAGE" = front ]; then context=front; else context=back; fi
+          if [ "$IMAGE" = front ]; then file=front/Dockerfile; else file="back/$IMAGE/Dockerfile"; fi
+          docker build --pull --provenance=false --sbom=false -f "$file" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=EUPL-1.2" \
+            -t "govllm-build/$IMAGE:$ARCH" "$context"
+          test "$(docker image inspect -f '{{.Architecture}}' "govllm-build/$IMAGE:$ARCH")" = "$ARCH"
+      - name: The image works, and holds no settings file
+        run: |
+          image="govllm-build/$IMAGE:$ARCH"
+          if [ "$IMAGE" = front ]; then
+            docker run -d --name front -p 127.0.0.1:8080:80 "$image"
+            curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ | grep -q '<div id="app">'
+            docker rm -f front
+            found=$(docker run --rm --entrypoint find "$image" /usr/share/nginx/html -name '.env*')
+          else
+            docker run --rm "$image" python -c "import fastapi, uvicorn, shared.schemas"
+            found=$(docker run --rm "$image" find /app -name '.env*' -not -path '*/.venv/*')
+          fi
+          if [ -n "$found" ]; then echo "::error::settings file in the image: $found"; exit 1; fi
+      - name: Save the image
+        run: docker save "govllm-build/$IMAGE:$ARCH" | gzip > "$IMAGE-$ARCH.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ matrix.image }}-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0 # already compressed
+          retention-days: 1
+
+  # The publication script, against a registry that disappears with the runner.
+  rehearse:
+    name: Rehearse the publication (local registry)
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      registry:
+        image: registry:2
+        ports: ["127.0.0.1:5000:5000"]
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      REGISTRY: localhost:5000/rehearsal
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+      - name: Publish to the local registry
+        run: bash scripts/publish_images.sh "$VERSION" "$REGISTRY" images
+      - name: A published version is never replaced
+        run: |
+          if bash scripts/publish_images.sh "$VERSION" "$REGISTRY" images; then
+            echo "::error::the same version was published twice"; exit 1
+          fi
+      - name: The published image is the one that was tested, and there is no "latest"
+        run: |
+          docker image inspect -f '{{json .RootFS.Layers}}' govllm-build/evaluation:amd64 > tested
+          docker pull -q "$REGISTRY/govllm-evaluation:$VERSION"
+          docker image inspect -f '{{json .RootFS.Layers}}' "$REGISTRY/govllm-evaluation:$VERSION" > published
+          cmp tested published
+          tags=$(curl -fsS http://localhost:5000/v2/rehearsal/govllm-evaluation/tags/list)
+          echo "$tags"
+          if grep -q latest <<< "$tags"; then exit 1; fi
+
+  publish:
+    name: Publish to GitHub Container Registry
+    needs: [check, build, rehearse]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ghcr
+    permissions:
+      contents: read
+      packages: write # this job only
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: Publish
+        run: bash scripts/publish_images.sh "$VERSION" "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" images
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io

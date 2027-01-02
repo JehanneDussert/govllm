@@ -184,6 +184,21 @@ The library (`back/govllm-core`) is published by `.github/workflows/publish.yml`
 
 ---
 
+## Publishing the platform images
+
+The four images of the platform (`govllm-evaluation`, `govllm-llm-gateway`, `govllm-observability`, `govllm-front`) are published to GitHub Container Registry by `.github/workflows/images.yml`, for PCs (amd64) and recent Macs (arm64). A pull request that touches them builds and tests them, and rehearses the publication in a throwaway registry. Only a tag `v<version>` publishes.
+
+**Once, before the first tag:** in the repository settings, create the environment `ghcr` with a required reviewer, limited to tags `v*`, without administrator bypass. The workflow refuses to publish without a required reviewer.
+
+1. Tag a commit of `main`: `git tag -a v1.1.0 -m "GovLLM platform 1.1.0" <commit>`, then `git push origin v1.1.0`. For a trial, use `v1.1.0-rc1`.
+2. Approve the deployment when the builds and tests have passed.
+3. **First publication only:** GitHub creates the packages as private. Make each of the four public in its settings, or nobody else can download it.
+
+- **No `latest` tag.** An installation names the exact version it was made for, and a published version is never replaced: to correct one, use the next number.
+- **No GitHub release.** The repository's Zenodo integration archives releases and would mint a DOI. A tag alone does not create a release, and GitHub offers its zip file at `https://github.com/JehanneDussert/govllm/archive/refs/tags/v<version>.zip`.
+
+---
+
 ## Research context
 
 This project is accompanied by a preprint: **"Who Judges the Judges? Governance from Metrics: A Runtime Framework for Continuous LLM Compliance Monitoring"** — [arXiv:2605.24737](https://arxiv.org/abs/2605.24737). The ground truth corpus and the empirical findings (position bias, panel specialization, family bias) referenced throughout the codebase's comments come from that paper. If you're proposing a change to the evaluation methodology itself (scoring logic, checklist format, panel dispatch), it's worth reading the paper first — some design choices that look arbitrary in the code are direct consequences of findings documented there.
