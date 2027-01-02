@@ -14,13 +14,40 @@
     handle /benchmark* {
         reverse_proxy evaluation:8003
     }
+    handle /matrix* {
+        reverse_proxy evaluation:8003
+    }
+    handle /config* {
+        reverse_proxy evaluation:8003
+    }
+    handle /arena* {
+        reverse_proxy evaluation:8003
+    }
+    handle /lifecycle* {
+        reverse_proxy evaluation:8003
+    }
+    handle /groundtruth* {
+        reverse_proxy evaluation:8003
+    }
+    handle /eval* {
+        reverse_proxy evaluation:8003
+    }
+    handle /identity-access* {
+        reverse_proxy evaluation:8003
+    }
     handle /health/gateway {
-        reverse_proxy llm-gateway:8001/health
+        rewrite * /health
+        reverse_proxy llm-gateway:8001
     }
     handle /health/observability {
-        reverse_proxy observability:8002/health
+        rewrite * /health
+        reverse_proxy observability:8002
     }
     handle /health/evaluation {
-        reverse_proxy evaluation:8003/health
+        rewrite * /health
+        reverse_proxy evaluation:8003
+    }
+    handle {
+        respond "Not found" 404
     }
 }
