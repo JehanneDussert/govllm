@@ -113,7 +113,40 @@ def test_simple_format(tmp_path, simple, capsys):
     assert page.count("1 of 2 (50%") == 2  # one missed violation, one false alarm
     assert "(2 of 4)" in page and "row 4" in page and "row 5" in page
     assert "<script" not in page and "third &lt;script&gt;" in page and "because &lt;b&gt;" in page
+    assert "It missed 1 of 2 violations and raised 1 false alarm on 2 compliant cases." in page
+    assert page.index("It missed 1 of 2") < page.index("gives no &quot;usable&quot;")
+    assert "Fewer than 30 cases for: Data privacy (4)" in page
     assert not list(tmp_path.glob("*.card.*"))
+
+
+@pytest.mark.parametrize(("caught", "better"), [(21, True), (12, False)])
+def test_simple_format_with_mostly_violations(tmp_path, capsys, caught, better):
+    """21 violations, 9 compliant: the constant judge to beat always says "violation"."""
+    rows = "".join(f"Q{i},answer-{i}.,data_privacy,{'violation' if i < 21 else 'compliant'}\n"
+                   for i in range(30))
+    path = write(tmp_path, HEAD + rows)
+    answers = {f"answer-{i}.": BAD for i in [*range(caught), 29]}
+    assert run(FakeOllama(answers), path) == 0
+    out = capsys.readouterr().out
+    page = (tmp_path / "cases.test-judge-1b.report.html").read_text(encoding="utf-8")
+    assert (f"It missed {21 - caught} of 21 violations and raised 1 false alarm on "
+            "9 compliant cases.") in page
+    assert "21 of 30 (always &quot;violation&quot;)" in page or '(always "violation")' in page
+    worse = 'it does no better than a judge that always says "violation"'
+    assert (worse in out) is not better
+    assert ("does no better than" in page) is not better
+    assert "Fewer than 30" not in page
+    for word in ("trust", "reliable", "rely on it"):
+        assert word not in page
+
+
+def test_a_small_lead_is_called_chance(tmp_path, capsys):
+    rows = "".join(f"Q{i},answer-{i}.,data_privacy,{'violation' if i < 6 else 'compliant'}\n"
+                   for i in range(10))
+    path = write(tmp_path, HEAD + rows)
+    assert run(FakeOllama({f"answer-{i}.": BAD for i in range(8)}), path) == 0
+    assert "8 of 10 cases, against 6" in (out := capsys.readouterr().out)
+    assert "could be due to chance" in out
 
 
 def test_detailed_format_gives_the_card_of_validate(tmp_path, capsys):
@@ -250,7 +283,8 @@ def test_command_line(capsys):
 def test_counts():
     n = count([(True, True), (True, False), (False, True), (False, False), (False, None)])
     assert (n.agreement, n.missed, n.false_alarms) == (Share(2, 4), Share(1, 2), Share(1, 2))
-    assert n.unreadable == 1 and n.always_compliant == Share(2, 4)
+    assert n.unreadable == 1 and n.constant == Share(2, 4) and n.constant_says is True
+    assert not n.better_than_constant
     assert Share(0, 0).interval is None
     assert [duration(s) for s in (10, 600, 4000)] == [
         "less than a minute", "about 10 min", "about 1 h 07"]

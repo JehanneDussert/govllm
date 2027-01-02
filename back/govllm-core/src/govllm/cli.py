@@ -39,7 +39,7 @@ from .cases_csv import (
 from .client import OpenAICompatible
 from .criteria import CRITERIA
 from .judge import Judge
-from .report import SIMPLE_NOTE, render
+from .report import SIMPLE_NOTE, render, summary
 from .trial import Ollama, Progress, context_size, duration, find_judge, run
 from .validation import build_card
 
@@ -266,6 +266,8 @@ async def _test(args: argparse.Namespace, transport: httpx.AsyncBaseTransport | 
     page.write_text(render(judge_name, files.format, files.cases, results,
                            created=datetime.now(), annotators=args.annotators, long_cases=long,
                            card=card), encoding="utf-8")
+    for sentence in summary(files.cases, results, card):
+        say(sentence)
     say(f"Report: {page}")
     for label, path in outputs:
         say(f"{label}: {path}")

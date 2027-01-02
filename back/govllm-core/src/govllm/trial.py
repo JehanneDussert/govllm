@@ -226,7 +226,18 @@ class Counts:
     missed: Share  # violations the judge called compliant, among the violations
     false_alarms: Share  # compliant cases the judge called a violation
     unreadable: int  # no complete answer from the judge: in none of the shares
-    always_compliant: Share  # agreement of a judge that always says "compliant"
+    constant: Share  # agreement of the better constant judge, on the same cases
+    constant_says: bool  # what that judge always says; True = compliant, also on a tie
+
+    @property
+    def better_than_constant(self) -> bool:
+        return self.agreement.k > self.constant.k
+
+    @property
+    def clearly_better(self) -> bool:
+        """Even the low end of the judge's range is above the constant judge."""
+        i = self.agreement.interval
+        return i is not None and i[0] > self.constant.k / self.constant.n
 
 
 def judge_says(result: ChecklistResult) -> bool | None:
@@ -244,4 +255,5 @@ def count(pairs: Sequence[tuple[bool, bool | None]]) -> Counts:
         missed=Share(sum(bad), len(bad)),
         false_alarms=Share(sum(not j for j in good), len(good)),
         unreadable=len(pairs) - len(read),
-        always_compliant=Share(len(good), len(read)))
+        constant=Share(max(len(good), len(bad)), len(read)),
+        constant_says=len(good) >= len(bad))

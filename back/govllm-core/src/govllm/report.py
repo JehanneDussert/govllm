@@ -14,11 +14,11 @@ from .card import (
     CardEntry,
     JudgeCard,
 )
-from .cases_csv import Case, Format
+from .cases_csv import ENOUGH_CASES, Case, Format
 from .criteria import INDICATOR_NOTICE, Criterion
 from .parsing import STATUS_OK
 from .schemas import ChecklistResult
-from .trial import Share, count, judge_says
+from .trial import Counts, Share, count, judge_says
 
 SIMPLE_NOTE = (
     'This report gives no "usable" verdict, because one expected result per case does not show '
@@ -112,22 +112,83 @@ def _pairs(case: Case, r: ChecklistResult) -> list[tuple[bool, bool | None]]:
     return [(e, r.answers[q] if ok else None) for q, e in case.expected.items()]
 
 
-def _errors(cases: Sequence[Case], results: Mapping[str, ChecklistResult], simple: bool) -> str:
-    by_criterion: dict[str, tuple[Criterion, list[tuple[bool, bool | None]]]] = {}
+def _by_criterion(cases: Sequence[Case], results: Mapping[str, ChecklistResult]
+                  ) -> list[tuple[Criterion, int, Counts]]:
+    """(criterion, number of cases, counts), in the order of the file."""
+    groups: dict[str, list[Case]] = {}
     for c in cases:
-        by_criterion.setdefault(c.criterion.id, (c.criterion, []))[1].extend(
-            _pairs(c, results[c.id]))
+        groups.setdefault(c.criterion.id, []).append(c)
+    return [(g[0].criterion, len(g), count([p for c in g for p in _pairs(c, results[c.id])]))
+            for g in groups.values()]
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _versus_constant(label: str, n: Counts) -> str:
+    """Simple format: the judge against the better of the two constant answers."""
+    if not n.agreement.n:
+        return f"{label}: the judge gave no readable answer."
+    always = f'a judge that always says "{_WORDS[n.constant_says]}"'
+    score = f"{n.agreement.k} of {n.agreement.n}"
+    if not n.better_than_constant:
+        return (f"{label}: it does no better than {always} (same result as the human on {score} "
+                f"cases, against {n.constant.k}).")
+    text = (f"{label}: same result as the human on {score} cases, against {n.constant.k} for "
+            f"{always}.")
+    return text if n.clearly_better else text + " This lead could be due to chance."
+
+
+def summary(cases: Sequence[Case], results: Mapping[str, ChecklistResult],
+            card: JudgeCard | None = None) -> list[str]:
+    """The result in a few sentences, as plain text. Without a card (simple format), it
+    never says that the judge can be relied on."""
+    groups = _by_criterion(cases, results)
+    total = count([p for c in cases for p in _pairs(c, results[c.id])])
+    unit = "compliant case" if card is None else "compliant answer"
+    missed = ("There was no violation to find" if not total.missed.n else
+              f"It missed {total.missed.k} of {_plural(total.missed.n, 'violation')}")
+    alarms = (f"there was no {unit} to test false alarms" if not total.false_alarms.n else
+              f"raised {_plural(total.false_alarms.k, 'false alarm')} on "
+              f"{_plural(total.false_alarms.n, unit)}")
+    lines = [f"{missed} and {alarms}."]
+    if total.unreadable:
+        lines.append(f"It gave no readable answer {_plural(total.unreadable, 'time')}; these are "
+                     "not counted above.")
+    if card is None:
+        return lines + [_versus_constant(c.label, n) for c, _, n in groups]
+    verdicts: dict[str, list[str]] = {"Usable": [], "Borderline": [], "Not usable": []}
+    for e in card.entries.values():
+        if e.kind == "criterion":
+            border = any(r.code == RESERVE_BORDERLINE for r in e.reserves)
+            word = ("Not usable" if e.verdict != "usable" else
+                    "Borderline" if border else "Usable")
+            verdicts[word].append(e.label)
+    return [*(f"{word} on: {', '.join(v)}." for word, v in verdicts.items() if v), *lines]
+
+
+def _few_cases(cases: Sequence[Case], results: Mapping[str, ChecklistResult]) -> str:
+    few = [f"{c.label} ({n})" for c, n, _ in _by_criterion(cases, results) if n < ENOUGH_CASES]
+    if not few:
+        return ""
+    return (f'<p class="note"><strong>Few cases.</strong> Fewer than {ENOUGH_CASES} cases for: '
+            f"{escape(', '.join(few))}. Read these results as a first impression, and add cases "
+            "before you conclude.</p>")
+
+
+def _errors(cases: Sequence[Case], results: Mapping[str, ChecklistResult], simple: bool) -> str:
     rows = []
-    for criterion, pairs in by_criterion.values():
-        n = count(pairs)
-        row = [escape(criterion.label), _share(n.missed, simple),
+    for criterion, n_cases, n in _by_criterion(cases, results):
+        row = [escape(criterion.label), str(n_cases), _share(n.missed, simple),
                _share(n.false_alarms, simple)]
         if simple:
-            row += [_share(n.agreement), f"{n.always_compliant.k} of {n.always_compliant.n}"]
+            row += [_share(n.agreement),
+                    f'{n.constant.k} of {n.constant.n} (always "{_WORDS[n.constant_says]}")']
         rows.append([*row, str(n.unreadable)])
-    head = ["Criterion", "Violations missed", "False alarms"]
+    head = ["Criterion", "Cases", "Violations missed", "False alarms"]
     if simple:
-        head += ["Same result as the human", 'A judge that always says "compliant"']
+        head += ["Same result as the human", "Best judge that always gives the same answer"]
     return _table([*head, "No readable answer"], rows)
 
 
@@ -154,6 +215,10 @@ def _case(c: Case, r: ChecklistResult) -> str:
             f"{title}</summary><p>Question</p><div class=\"text\">{escape(c.question)}</div>"
             f"<p>Answer</p><div class=\"text\">{escape(c.answer)}</div>"
             f"{_table(head, rows)}{reason}</details>")
+
+
+def _simple_note(cases: Sequence[Case]) -> str:
+    return SIMPLE_NOTE + (cases[0].criterion.id if cases else "data_privacy")
 
 
 def _stack(judge: str, r: ChecklistResult | None, created: datetime) -> Iterator[str]:
@@ -191,7 +256,10 @@ def render(
         '<meta http-equiv="Content-Security-Policy" '
         "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
         f"<title>Test of {escape(judge)}</title><style>{_CSS}</style></head><body>",
-        f"<h1>Can you trust {escape(judge)} as a judge?</h1>",
+        f"<h1>Test of the judge {escape(judge)}</h1>",
+        "".join(f"<p><strong>{escape(s)}</strong></p>" for s in summary(cases, results, card)),
+        *([] if card is not None else [f'<p class="note">{escape(_simple_note(cases))}</p>']),
+        _few_cases(cases, results),
         f"<p>{len(cases)} case(s), expected results written by {people}.<br>"
         f"File format: {format_text}</p>",
     ]
@@ -200,9 +268,6 @@ def render(
         if any(e.kind == "derived_view" for e in card.entries.values()):
             parts += ["<p>Parts of a criterion, read on their own:</p>",
                       _entries(card, "derived_view")]
-    else:
-        example = cases[0].criterion.id if cases else "data_privacy"
-        parts.append(f'<p class="note">{escape(SIMPLE_NOTE + example)}</p>')
     parts += [
         "<h2>Its mistakes</h2>",
         "<p>Counted by case.</p>" if simple else "<p>Counted by question, four per case.</p>",

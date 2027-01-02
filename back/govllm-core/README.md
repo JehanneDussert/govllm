@@ -45,7 +45,7 @@ One row per answer. Two formats:
 | Expected results | one per case: `compliant` or `violation` | four per case, one per question in the header |
 | Criteria | any of the five below, mixed | one per file; test several files together |
 | The judge says "compliant" when | its four answers are compliant | read question by question |
-| Result | its missed violations and false alarms, with their range | the same, plus the **identity card** and its verdicts |
+| Result | its missed violations and false alarms, with their range, and a comparison with the better of two fixed answers: always "compliant" or always "violation" | the same, plus the **identity card** and its verdicts |
 
 The simple format gives no "usable" verdict: one result per case does not show whether
 the judge is right on each of its four questions. The detailed format uses the
